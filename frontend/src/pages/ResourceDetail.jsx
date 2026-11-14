@@ -37,7 +37,6 @@ const ResourceDetail = () => {
   const [collectionModalOpen, setCollectionModalOpen] = useState(false);
   const [createNoteOpen, setCreateNoteOpen] = useState(false);
 
-  const [pdfUrl, setPdfUrl] = useState(null);
   const [loadingPdf, setLoadingPdf] = useState(false);
 
   useEffect(() => {

@@ -22,17 +22,23 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
   // Load Document
   useEffect(() => {
     let active = true;
-    if (!url && !data) return;
+    let loadingTask = null;
+
+    if (!url && !data) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
 
     setLoading(true);
     setError(null);
     setCurrentPage(1);
 
     const docSource = data
-      ? { data: data.slice ? data.slice(0) : data }
+      ? { data: new Uint8Array(data.slice ? data.slice(0) : data) }
       : { url };
 
-    const loadingTask = pdfjsLib.getDocument({
+    loadingTask = pdfjsLib.getDocument({
       ...docSource,
       cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
       cMapPacked: true,
@@ -40,20 +46,34 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
 
     loadingTask.promise
       .then((pdfDoc) => {
-        if (!active) return;
+        if (!active) {
+          pdfDoc.destroy();
+          return;
+        }
         pdfDocRef.current = pdfDoc;
         setNumPages(pdfDoc.numPages);
         setLoading(false);
       })
       .catch((err) => {
         if (!active) return;
+        const msg = err?.message || '';
+        if (
+          err?.name === 'RenderingCancelledException' ||
+          msg.includes('Loading aborted') ||
+          msg.includes('Worker was destroyed')
+        ) {
+          return;
+        }
         console.error('PDF.js document load error:', err);
-        setError(err.message || 'Failed to parse and load PDF document.');
+        setError(msg || 'Failed to parse and load PDF document.');
         setLoading(false);
       });
 
     return () => {
       active = false;
+      if (loadingTask) {
+        loadingTask.destroy();
+      }
       if (renderTaskRef.current) {
         renderTaskRef.current.cancel();
       }
@@ -62,7 +82,7 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
         pdfDocRef.current = null;
       }
     };
-  }, [url]);
+  }, [url, data]);
 
   // Render Page on page or scale change
   useEffect(() => {
@@ -206,7 +226,11 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
               <Loader2 className="w-6 h-6 animate-spin text-[var(--color-accent)]" />
             </div>
           )}
-          <canvas ref={canvasRef} className="block max-w-full h-auto" />
+          <canvas
+            ref={canvasRef}
+            className="block max-w-full h-auto"
+            aria-label={title || 'PDF document viewer'}
+          />
         </div>
       </div>
     </div>
