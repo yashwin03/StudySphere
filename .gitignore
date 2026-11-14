@@ -1,19 +1,28 @@
 # Python
 __pycache__/
 *.py[cod]
+*.pyc
 .venv/
 venv/
 env/
+.pytest_cache/
 
 # Node
 node_modules/
 
 # Environment variables
 .env
+.env.*
+!.env.example
 
-# Build
+# Build & caches
 dist/
 build/
+frontend/dist/
+graphify-out/
+
+# Database
+*.db
 
 # VS Code
 .vscode/

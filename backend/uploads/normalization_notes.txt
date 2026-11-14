@@ -1,0 +1,1 @@
+Comprehensive guide to 1NF, 2NF, 3NF and BCNF database normalization.
