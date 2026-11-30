@@ -30,9 +30,12 @@ class Settings:
     # CORS allowed origins
     CORS_ORIGINS: list[str] = [
         orig.strip()
-        for orig in os.getenv("CORS_ORIGINS", "*").split(",")
-        if orig.strip()
-    ]
+        for orig in os.getenv(
+            "CORS_ORIGINS",
+            "http://127.0.0.1:5173,http://localhost:5173",
+        ).split(",")
+        if orig.strip() and orig.strip() != "*"
+    ] or ["http://127.0.0.1:5173", "http://localhost:5173"]
 
     # Conversation history: max user+assistant pairs included in each prompt.
     CONVERSATION_HISTORY_LIMIT: int = int(
