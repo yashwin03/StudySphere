@@ -19,10 +19,18 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
+# all-MiniLM-L6-v2 embeds at most 256 word-pieces and silently drops the rest.
+# Academic text averages ~1.6 word-pieces per word, so 150 words (~240 tokens)
+# keeps every chunk fully inside the model window. Larger chunks made most of
+# each chunk invisible to semantic search.
+CHUNK_SIZE_WORDS = 150
+CHUNK_OVERLAP_WORDS = 30
+
+
 def chunk_text(
     text: str,
-    chunk_size: int = 500,
-    overlap: int = 50,
+    chunk_size: int = CHUNK_SIZE_WORDS,
+    overlap: int = CHUNK_OVERLAP_WORDS,
 ) -> list[str]:
 
     text = clean_text(text)

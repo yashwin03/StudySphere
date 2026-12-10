@@ -155,7 +155,10 @@ def delete_resource(
     if not resource:
         return None
 
+    # Read before deleting: a deleted, committed instance can't be loaded again.
+    file_path = resource.file_path
+
     db.delete(resource)
     db.commit()
 
-    return resource
+    return file_path

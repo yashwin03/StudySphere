@@ -8,7 +8,7 @@ Endpoints:
     GET    /api/v1/conversations/                           List user conversations
     GET    /api/v1/conversations/{id}                       Get conversation + messages
     POST   /api/v1/conversations/{id}/messages/             Send message (full RAG)
-    POST   /api/v1/conversations/{id}/messages/stream        Send message with real-time SSE token streaming
+    POST   /api/v1/conversations/{id}/messages/stream       Send message with real-time SSE token streaming
     DELETE /api/v1/conversations/{id}                       Delete conversation
 
 Security:
@@ -17,24 +17,30 @@ Security:
     Resource-scope is fixed at conversation creation and never changeable.
     FAISS retrieval always cross-checks active PostgreSQL resource IDs.
     Conversation history is treated as untrusted text in clearly delimited prompt sections.
+
+Persistence rule:
+    A question and its answer are saved together, and only once the answer is
+    complete. A failed or abandoned generation leaves no half-finished exchange.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime
 import json
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.ai.generation.llm_service import (
+    LLMProviderError,
+    PROVIDER_FAILURE_DETAIL,
     generate_answer_with_history,
     generate_answer_with_history_stream,
 )
-from app.ai.search.search_service import search_documents
 from app.core.auth_dependency import get_current_user
 from app.core.config import settings
 from app.db.database import SessionLocal, get_db
-from app.db.models import ChatMessage, Conversation, Resource, User
+from app.db.models import ChatMessage, Conversation, User
 from app.schemas.chat import ChatSource
 from app.schemas.conversation import (
     ConversationCreate,
@@ -44,19 +50,39 @@ from app.schemas.conversation import (
     SendMessageRequest,
     SendMessageResponse,
 )
+from app.services.chat_support import (
+    attach_titles,
+    best_score_per_resource,
+    clean_question,
+    no_context_message,
+    require_resource,
+    retrieve,
+)
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/conversations", tags=["Conversations"])
 
-_MAX_QUESTION_LEN = 2000
 _TITLE_MAX_LEN = 160
+
+_SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",  # stop reverse proxies buffering the stream
+}
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _assert_owned(conversation: Conversation | None, user_id: int) -> Conversation:
-    """Raise 404 if not found; 403 if owned by a different user."""
+def _get_owned(db: Session, conversation_id: int, user_id: int) -> Conversation:
+    """Return the conversation, or raise 404 if missing / 403 if not the user's."""
+    conversation = (
+        db.query(Conversation)
+        .filter(Conversation.id == conversation_id)
+        .first()
+    )
     if conversation is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -76,29 +102,59 @@ def _load_bounded_history(
     limit_pairs: int,
 ) -> list[dict]:
     """
-    Load the most recent `limit_pairs` user+assistant exchange pairs.
-
-    Returns messages in chronological order (oldest first) so the LLM
-    sees the conversation in the correct temporal sequence.
+    Load the most recent `limit_pairs` user+assistant exchange pairs, oldest
+    first. Must be called BEFORE the current question is saved, otherwise the
+    question appears both in the history and as the current question.
     """
-    limit_msgs = limit_pairs * 2
     rows = (
         db.query(ChatMessage)
         .filter(ChatMessage.conversation_id == conversation_id)
-        .order_by(ChatMessage.created_at.desc())
-        .limit(limit_msgs)
+        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+        .limit(limit_pairs * 2)
         .all()
     )
-    # Reverse to chronological order
-    rows = list(reversed(rows))
-    return [{"role": m.role, "content": m.content} for m in rows]
+    return [{"role": m.role, "content": m.content} for m in reversed(rows)]
 
 
-def _touch_conversation(db: Session, conversation: Conversation) -> None:
-    """Update conversation.updated_at to now."""
-    conversation.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    db.add(conversation)
+def _save_exchange(
+    db: Session,
+    conversation_id: int,
+    question: str,
+    answer: str,
+) -> ChatMessage:
+    """Persist one question + answer pair atomically and touch the conversation."""
+    now = datetime.utcnow()
+    db.add(ChatMessage(
+        conversation_id=conversation_id,
+        role="user",
+        content=question,
+        created_at=now,
+    ))
+    assistant_msg = ChatMessage(
+        conversation_id=conversation_id,
+        role="assistant",
+        content=answer,
+        created_at=now,
+    )
+    db.add(assistant_msg)
+
+    conversation = (
+        db.query(Conversation)
+        .filter(Conversation.id == conversation_id)
+        .first()
+    )
+    if conversation is not None:
+        if conversation.title is None:
+            conversation.title = question[:_TITLE_MAX_LEN]
+        conversation.updated_at = now
+
     db.commit()
+    db.refresh(assistant_msg)
+    return assistant_msg
+
+
+def _sse(event: str, payload: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload)}\n\n"
 
 
 # ---------------------------------------------------------------------------
@@ -116,25 +172,15 @@ def create_conversation(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    # Validate resource exists if resource_id is provided
-    if payload.resource_id is not None:
-        resource = (
-            db.query(Resource)
-            .filter(Resource.id == payload.resource_id)
-            .first()
-        )
-        if resource is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Resource {payload.resource_id} not found.",
-            )
+    require_resource(db, payload.resource_id)
 
+    now = datetime.utcnow()
     conversation = Conversation(
         user_id=current_user.id,
         resource_id=payload.resource_id,
         title=None,  # Set from first question
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow(),
+        created_at=now,
+        updated_at=now,
     )
     db.add(conversation)
     db.commit()
@@ -156,13 +202,12 @@ def list_conversations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    conversations = (
+    return (
         db.query(Conversation)
         .filter(Conversation.user_id == current_user.id)
         .order_by(Conversation.updated_at.desc())
         .all()
     )
-    return conversations
 
 
 # ---------------------------------------------------------------------------
@@ -179,17 +224,12 @@ def get_conversation(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    conversation = (
-        db.query(Conversation)
-        .filter(Conversation.id == conversation_id)
-        .first()
-    )
-    _assert_owned(conversation, current_user.id)
+    conversation = _get_owned(db, conversation_id, current_user.id)
 
     messages = (
         db.query(ChatMessage)
         .filter(ChatMessage.conversation_id == conversation_id)
-        .order_by(ChatMessage.created_at)
+        .order_by(ChatMessage.created_at, ChatMessage.id)
         .all()
     )
 
@@ -227,146 +267,34 @@ def send_message(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    # 1. Load conversation + verify ownership
-    conversation = (
-        db.query(Conversation)
-        .filter(Conversation.id == conversation_id)
-        .first()
-    )
-    _assert_owned(conversation, current_user.id)
-
-    # 2. Validate question
-    question = payload.question.strip()
-    if not question:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Question must not be empty or whitespace only.",
-        )
-    if len(question) > _MAX_QUESTION_LEN:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Question must be at most {_MAX_QUESTION_LEN} characters.",
-        )
-
-    # 3. Validate resource scope
+    conversation = _get_owned(db, conversation_id, current_user.id)
+    question = clean_question(payload.question)
     resource_id = conversation.resource_id
-    if resource_id is not None:
-        resource = (
-            db.query(Resource)
-            .filter(Resource.id == resource_id)
-            .first()
-        )
-        if resource is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=(
-                    f"Resource {resource_id} associated with this conversation "
-                    "no longer exists."
-                ),
-            )
+    require_resource(db, resource_id, scoped_conversation=True)
 
-    # 4. FAISS retrieval
-    results = search_documents(
-        query=question,
-        top_k=5,
-        resource_id=resource_id,
-        db=db,
-    )
+    results = retrieve(db, question, resource_id)
 
     if not results:
-        no_context = (
-            "No relevant study material was found for your question."
-            if resource_id is None
-            else (
-                f"No relevant content was found in resource {resource_id} "
-                "for your question. The document may not have been indexed yet."
-            )
-        )
-        user_msg = ChatMessage(
-            conversation_id=conversation_id,
-            role="user",
-            content=question,
-            created_at=datetime.utcnow(),
-        )
-        db.add(user_msg)
+        answer = no_context_message(resource_id)
+        assistant_msg = _save_exchange(db, conversation_id, question, answer)
+        return SendMessageResponse(message_id=assistant_msg.id, answer=answer, sources=[])
 
-        assistant_msg = ChatMessage(
-            conversation_id=conversation_id,
-            role="assistant",
-            content=no_context,
-            created_at=datetime.utcnow(),
-        )
-        db.add(assistant_msg)
+    sources = attach_titles(db, best_score_per_resource(results))
+    history = _load_bounded_history(db, conversation_id, settings.CONVERSATION_HISTORY_LIMIT)
 
-        if conversation.title is None:
-            conversation.title = question[:_TITLE_MAX_LEN]
-            db.add(conversation)
-
-        _touch_conversation(db, conversation)
-        db.refresh(assistant_msg)
-
-        return SendMessageResponse(
-            message_id=assistant_msg.id,
-            answer=no_context,
-            sources=[],
-        )
-
-    # 5. Deduplicate sources
-    seen: dict[int, float] = {}
-    for item in results:
-        rid = item["resource_id"]
-        if rid not in seen or item["score"] > seen[rid]:
-            seen[rid] = item["score"]
-
-    sources = [
-        ChatSource(resource_id=rid, score=round(score, 4))
-        for rid, score in seen.items()
-    ]
-
-    # 6. Load bounded conversation history
-    history = _load_bounded_history(
-        db=db,
-        conversation_id=conversation_id,
-        limit_pairs=settings.CONVERSATION_HISTORY_LIMIT,
-    )
-
-    # 7. Generate answer
+    # Raises 503 on provider failure; nothing is saved in that case.
     answer = generate_answer_with_history(
         question=question,
         retrieved_chunks=results,
         history=history,
     )
 
-    # 8. Persist messages
-    user_msg = ChatMessage(
-        conversation_id=conversation_id,
-        role="user",
-        content=question,
-        created_at=datetime.utcnow(),
-    )
-    db.add(user_msg)
-    db.flush()
-
-    assistant_msg = ChatMessage(
-        conversation_id=conversation_id,
-        role="assistant",
-        content=answer,
-        created_at=datetime.utcnow(),
-    )
-    db.add(assistant_msg)
-    db.flush()
-
-    if conversation.title is None:
-        conversation.title = question[:_TITLE_MAX_LEN]
-        db.add(conversation)
-
-    _touch_conversation(db, conversation)
-    db.refresh(assistant_msg)
+    assistant_msg = _save_exchange(db, conversation_id, question, answer)
 
     return SendMessageResponse(
         message_id=assistant_msg.id,
         answer=answer,
-        sources=sources,
+        sources=[ChatSource(**s) for s in sources],
     )
 
 
@@ -384,45 +312,18 @@ def send_message_stream(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    # 1. Load conversation + verify ownership
-    conversation = (
-        db.query(Conversation)
-        .filter(Conversation.id == conversation_id)
-        .first()
-    )
-    _assert_owned(conversation, current_user.id)
-
-    # 2. Validate question
-    question = payload.question.strip()
-    if not question:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Question must not be empty or whitespace only.",
-        )
-    if len(question) > _MAX_QUESTION_LEN:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Question must be at most {_MAX_QUESTION_LEN} characters.",
-        )
-
-    # 3. Validate resource scope
+    """
+    Server-Sent Events:
+        event: sources   {"sources": [...]}            sent first, when context was found
+        event: token     {"text": "..."}               zero or more
+        event: complete  {"message_id": n, "sources": [...]}
+        event: error     {"message": "..."}            generation failed; nothing saved
+    """
+    conversation = _get_owned(db, conversation_id, current_user.id)
+    question = clean_question(payload.question)
     resource_id = conversation.resource_id
-    if resource_id is not None:
-        resource = (
-            db.query(Resource)
-            .filter(Resource.id == resource_id)
-            .first()
-        )
-        if resource is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=(
-                    f"Resource {resource_id} associated with this conversation "
-                    "no longer exists."
-                ),
-            )
+    require_resource(db, resource_id, scoped_conversation=True)
 
-    # 4. Check LLM configuration (raise 503 if API key missing)
     if not settings.LLM_API_KEY:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -432,146 +333,73 @@ def send_message_stream(
             ),
         )
 
-    # 5. FAISS retrieval
-    results = search_documents(
-        query=question,
-        top_k=5,
-        resource_id=resource_id,
-        db=db,
-    )
+    results = retrieve(db, question, resource_id)
 
     if not results:
-        no_context = (
-            "No relevant study material was found for your question."
-            if resource_id is None
-            else (
-                f"No relevant content was found in resource {resource_id} "
-                "for your question. The document may not have been indexed yet."
-            )
-        )
-        # Save user message + no context assistant message
-        user_msg = ChatMessage(
-            conversation_id=conversation_id,
-            role="user",
-            content=question,
-            created_at=datetime.utcnow(),
-        )
-        db.add(user_msg)
+        answer = no_context_message(resource_id)
+        assistant_msg = _save_exchange(db, conversation_id, question, answer)
+        message_id = assistant_msg.id
 
-        assistant_msg = ChatMessage(
-            conversation_id=conversation_id,
-            role="assistant",
-            content=no_context,
-            created_at=datetime.utcnow(),
-        )
-        db.add(assistant_msg)
-
-        if conversation.title is None:
-            conversation.title = question[:_TITLE_MAX_LEN]
-            db.add(conversation)
-
-        _touch_conversation(db, conversation)
-        db.refresh(assistant_msg)
-
-        def no_context_generator():
-            token_data = json.dumps({"text": no_context})
-            yield f"event: token\ndata: {token_data}\n\n"
-            complete_data = json.dumps({
-                "message_id": assistant_msg.id,
-                "sources": [],
-            })
-            yield f"event: complete\ndata: {complete_data}\n\n"
+        def no_context_events():
+            yield _sse("token", {"text": answer})
+            yield _sse("complete", {"message_id": message_id, "sources": []})
 
         return StreamingResponse(
-            no_context_generator(),
+            no_context_events(),
             media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+            headers=_SSE_HEADERS,
         )
 
-    # 6. Deduplicate sources
-    seen: dict[int, float] = {}
-    for item in results:
-        rid = item["resource_id"]
-        if rid not in seen or item["score"] > seen[rid]:
-            seen[rid] = item["score"]
+    sources = attach_titles(db, best_score_per_resource(results))
+    history = _load_bounded_history(db, conversation_id, settings.CONVERSATION_HISTORY_LIMIT)
 
-    sources_list = [
-        {"resource_id": rid, "score": round(score, 4)}
-        for rid, score in seen.items()
-    ]
+    def events():
+        yield _sse("sources", {"sources": sources})
 
-    # 7. Save user question to DB before stream starts
-    user_msg = ChatMessage(
-        conversation_id=conversation_id,
-        role="user",
-        content=question,
-        created_at=datetime.utcnow(),
-    )
-    db.add(user_msg)
-    db.commit()
-
-    # 8. Load bounded conversation history
-    history = _load_bounded_history(
-        db=db,
-        conversation_id=conversation_id,
-        limit_pairs=settings.CONVERSATION_HISTORY_LIMIT,
-    )
-
-    # 9. SSE generator closure
-    def sse_event_generator():
-        full_text = ""
+        parts: list[str] = []
         try:
-            for text_fragment in generate_answer_with_history_stream(
+            for fragment in generate_answer_with_history_stream(
                 question=question,
                 retrieved_chunks=results,
                 history=history,
             ):
-                full_text += text_fragment
-                data_str = json.dumps({"text": text_fragment})
-                yield f"event: token\ndata: {data_str}\n\n"
+                parts.append(fragment)
+                yield _sse("token", {"text": fragment})
+        except LLMProviderError as exc:
+            yield _sse("error", {"message": str(exc)})
+            return
+        except HTTPException as exc:  # configuration problems
+            yield _sse("error", {"message": str(exc.detail)})
+            return
+        except Exception:
+            logger.exception("Unexpected failure while streaming conversation %s", conversation_id)
+            yield _sse("error", {"message": PROVIDER_FAILURE_DETAIL})
+            return
 
-            # Stream completed 100% successfully -> persist complete assistant response
-            db_sess = SessionLocal()
-            try:
-                assistant_msg = ChatMessage(
-                    conversation_id=conversation_id,
-                    role="assistant",
-                    content=full_text.strip(),
-                    created_at=datetime.utcnow(),
-                )
-                db_sess.add(assistant_msg)
+        answer = "".join(parts).strip()
+        if not answer:
+            yield _sse("error", {"message": PROVIDER_FAILURE_DETAIL})
+            return
 
-                conv_obj = (
-                    db_sess.query(Conversation)
-                    .filter(Conversation.id == conversation_id)
-                    .first()
-                )
-                if conv_obj:
-                    if conv_obj.title is None:
-                        conv_obj.title = question[:_TITLE_MAX_LEN]
-                    conv_obj.updated_at = datetime.utcnow()
-                    db_sess.add(conv_obj)
+        # The request-scoped session may already be closed while streaming.
+        stream_db = SessionLocal()
+        try:
+            assistant_msg = _save_exchange(stream_db, conversation_id, question, answer)
+            message_id = assistant_msg.id
+        except Exception:
+            stream_db.rollback()
+            logger.exception("Failed to save streamed answer for conversation %s", conversation_id)
+            yield _sse("error", {"message": "The answer was generated but could not be saved."})
+            return
+        finally:
+            stream_db.close()
 
-                db_sess.commit()
-                db_sess.refresh(assistant_msg)
-                msg_id = assistant_msg.id
-            finally:
-                db_sess.close()
-
-            complete_str = json.dumps({
-                "message_id": msg_id,
-                "sources": sources_list,
-            })
-            yield f"event: complete\ndata: {complete_str}\n\n"
-
-        except Exception as exc:
-            err_str = json.dumps({"message": str(exc)})
-            yield f"event: error\ndata: {err_str}\n\n"
+        yield _sse("complete", {"message_id": message_id, "sources": sources})
 
     return StreamingResponse(
-        sse_event_generator(),
+        events(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+        headers=_SSE_HEADERS,
     )
 
 
@@ -588,12 +416,7 @@ def delete_conversation(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    conversation = (
-        db.query(Conversation)
-        .filter(Conversation.id == conversation_id)
-        .first()
-    )
-    _assert_owned(conversation, current_user.id)
+    conversation = _get_owned(db, conversation_id, current_user.id)
 
     db.delete(conversation)
     db.commit()

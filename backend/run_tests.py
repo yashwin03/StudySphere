@@ -15,6 +15,7 @@ SUITES = (
     "test_bookmarks.py",
     "test_study_prompt.py",
     "test_complete_student_journey.py",
+    "test_regressions.py",
 )
 
 

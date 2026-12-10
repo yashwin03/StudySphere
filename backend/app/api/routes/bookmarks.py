@@ -136,20 +136,13 @@ def list_bookmarks(
 ):
     """Return all resources bookmarked by the current user, newest first."""
 
-    bookmarks = (
-        db.query(Bookmark)
+    return (
+        db.query(Resource)
+        .join(Bookmark, Bookmark.resource_id == Resource.id)
         .filter(Bookmark.user_id == current_user.id)
         .order_by(Bookmark.created_at.desc())
         .all()
     )
-
-    resources = []
-    for b in bookmarks:
-        resource = db.query(Resource).filter(Resource.id == b.resource_id).first()
-        if resource:
-            resources.append(resource)
-
-    return resources
 
 
 # ---------------------------------------------------------------------------
