@@ -283,7 +283,7 @@ const Assistant = () => {
             type="button"
             onClick={startNewChat}
             disabled={sending}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-primary)] text-white hover:bg-black disabled:opacity-50"
           >
             <Plus className="w-4 h-4" /> New chat
           </button>
@@ -416,7 +416,7 @@ const Assistant = () => {
                 type="submit"
                 disabled={!question.trim()}
                 aria-label="Send question"
-                className="p-3 rounded-[var(--radius-md)] bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-3 rounded-[var(--radius-md)] bg-[var(--color-primary)] text-white hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Send className="w-4 h-4" />
               </button>

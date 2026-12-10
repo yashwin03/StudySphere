@@ -291,7 +291,7 @@ const StudyNotes = () => {
             <FileText className="w-10 h-10 animate-pulse" />
           </div>
           <div className="space-y-2 max-w-md mx-auto">
-            <h3 className="text-xl font-extrabold text-white">Your knowledge library is waiting.</h3>
+            <h3 className="text-xl font-extrabold text-[var(--text-primary)]">Your knowledge library is waiting.</h3>
             <p className="text-[var(--text-secondary)] text-sm leading-relaxed font-semibold">
               {searchQuery
                 ? `No notes match "${searchQuery}". Try a different search query.`
@@ -303,7 +303,7 @@ const StudyNotes = () => {
           {!searchQuery && (
             <Button
               onClick={() => setNewNoteModalOpen(true)}
-              className="shadow-md bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-accent-hover)] text-white"
+              className="shadow-md bg-[var(--color-primary)] hover:bg-black text-white"
             >
               <Plus className="w-4 h-4 mr-2" />
               Create Your First Note

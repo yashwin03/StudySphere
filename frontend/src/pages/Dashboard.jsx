@@ -18,6 +18,7 @@ import {
   Bot,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
+import LiquidGlass from '../components/glass/LiquidGlass';
 import Button from '../components/ui/Button';
 
 const Dashboard = () => {
@@ -86,31 +87,27 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
-      {/* ── Immersive Futuristic Hero Card ── */}
-      <div className="relative rounded-[var(--radius-xl)] bg-gradient-to-r from-slate-950 via-[#0b1024] to-[#120f2b] border border-purple-500/20 p-8 md:p-12 overflow-hidden shadow-[var(--shadow-3d)]">
-        {/* Soft holographic background circles */}
-        <div className="absolute top-0 right-0 -mt-24 -mr-24 w-96 h-96 bg-[var(--color-accent)]/15 rounded-full blur-[120px] pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 -mb-24 -ml-24 w-96 h-96 bg-[var(--color-secondary)]/10 rounded-full blur-[120px] pointer-events-none"></div>
-
-        {/* Floating holographic elements */}
-        <div className="absolute right-10 top-1/2 -translate-y-1/2 hidden xl:flex items-center space-x-4 pointer-events-none">
-          <div className="w-24 h-32 rounded-lg bg-[var(--color-card)]/40 border border-[var(--color-accent)]/30 backdrop-blur-md rotate-[-8deg] translate-y-4 shadow-2xl flex flex-col justify-between p-3">
+      {/* ── Hero Card ── */}
+      <LiquidGlass radius={28} tint="rgba(255, 255, 255, 0.32)" className="p-8 md:p-12 overflow-hidden">
+        {/* Floating note cards */}
+        <div className="absolute right-10 top-1/2 -translate-y-1/2 hidden xl:flex items-center space-x-4 pointer-events-none" aria-hidden="true">
+          <div className="w-24 h-32 rounded-xl bg-white/55 border border-white/70 rotate-[-8deg] translate-y-4 shadow-[var(--shadow-elevated)] flex flex-col justify-between p-3">
             <div className="w-8 h-2 rounded bg-[var(--color-accent)]/40"></div>
             <div className="space-y-1.5">
-              <div className="w-full h-1 bg-slate-700/50 rounded"></div>
-              <div className="w-5/6 h-1 bg-slate-700/50 rounded"></div>
+              <div className="w-full h-1 bg-[var(--ink)]/15 rounded"></div>
+              <div className="w-5/6 h-1 bg-[var(--ink)]/15 rounded"></div>
             </div>
-            <div className="w-5 h-5 rounded-full bg-[var(--color-accent)]/20 self-end"></div>
+            <div className="w-5 h-5 rounded-full self-end" style={{ background: 'linear-gradient(135deg, var(--c1), var(--c2))' }}></div>
           </div>
-          <div className="w-28 h-36 rounded-lg bg-gradient-to-b from-[#15122e] to-[#090717] border-2 border-[var(--color-secondary)]/40 rotate-[6deg] -translate-y-2 shadow-2xl flex flex-col justify-between p-3">
+          <div className="w-28 h-36 rounded-xl bg-white/70 border border-white/80 rotate-[6deg] -translate-y-2 shadow-[var(--shadow-3d)] flex flex-col justify-between p-3">
             <div className="flex justify-between items-center">
               <div className="w-10 h-2.5 rounded bg-[var(--color-secondary)]/30"></div>
               <div className="w-2 h-2 rounded-full bg-[var(--color-secondary)] animate-ping"></div>
             </div>
             <div className="space-y-2">
-              <div className="w-full h-1 bg-slate-700/80 rounded"></div>
-              <div className="w-4/5 h-1 bg-slate-700/80 rounded"></div>
-              <div className="w-2/3 h-1 bg-slate-700/80 rounded"></div>
+              <div className="w-full h-1 bg-[var(--ink)]/15 rounded"></div>
+              <div className="w-4/5 h-1 bg-[var(--ink)]/15 rounded"></div>
+              <div className="w-2/3 h-1 bg-[var(--ink)]/15 rounded"></div>
             </div>
             <div className="w-7 h-1 bg-[var(--color-secondary)]/60 rounded"></div>
           </div>
@@ -118,11 +115,11 @@ const Dashboard = () => {
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8 max-w-3xl">
           <div className="space-y-4">
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-md bg-[var(--color-accent)]/10 border border-[var(--color-accent)]/25 text-[var(--color-accent)] text-xs font-bold uppercase tracking-wider shadow-sm">
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/60 text-[var(--color-accent)] text-xs font-bold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Neo Academic Workspace</span>
             </div>
-            <h1 className="text-3.5xl md:text-5xl font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
+            <h1 className="text-4xl md:text-5xl font-black text-[var(--text-primary)] tracking-[-0.03em] leading-tight">
               Welcome back,{' '}
               <span className="bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-secondary)] bg-clip-text text-transparent">
                 {user?.name || 'Student'}
@@ -135,7 +132,7 @@ const Dashboard = () => {
 
           <div className="flex flex-col sm:flex-row items-center gap-3.5 shrink-0 pt-4 lg:pt-0">
             <Link to="/resources" className="w-full sm:w-auto">
-              <Button className="w-full sm:w-auto bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-accent-hover)] text-white shadow-[0_0_15px_rgba(139,92,246,0.3)]">
+              <Button className="w-full sm:w-auto bg-[var(--color-primary)] hover:bg-black text-white">
                 <BookOpen className="w-4 h-4 mr-2" />
                 Browse Resources
               </Button>
@@ -148,7 +145,7 @@ const Dashboard = () => {
             </Link>
           </div>
         </div>
-      </div>
+      </LiquidGlass>
 
       {/* ── Premium Floating Statistics ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
@@ -174,7 +171,7 @@ const Dashboard = () => {
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-[var(--border-color)]">
               <span className="text-[10px] text-[var(--text-secondary)] font-bold">{desc}</span>
-              <span className="text-[9px] uppercase tracking-wide px-2 py-0.5 rounded bg-slate-900 border border-[var(--border-color)] text-[var(--text-muted)] font-extrabold group-hover:border-[var(--color-accent)]/30 group-hover:text-[var(--text-primary)] transition-colors">
+              <span className="text-[9px] uppercase tracking-wide px-2 py-0.5 rounded bg-white/50 border border-[var(--border-color)] text-[var(--text-muted)] font-extrabold group-hover:border-[var(--color-accent)]/30 group-hover:text-[var(--text-primary)] transition-colors">
                 {trend}
               </span>
             </div>
@@ -188,7 +185,7 @@ const Dashboard = () => {
         <Card elevation="sm" className="space-y-6 border border-[var(--border-color)] bg-[var(--color-card)]">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2.5">
-              <div className="p-2.5 rounded-xl bg-[var(--color-secondary)]/10 text-[var(--color-secondary)] border border-[var(--color-secondary)]/20 shadow-[0_0_10px_rgba(34,211,238,0.05)]">
+              <div className="p-2.5 rounded-xl bg-[var(--color-secondary)]/10 text-[var(--color-secondary)] border border-[var(--color-secondary)]/20">
                 <Clock className="w-5 h-5" />
               </div>
               <h2 className="text-lg font-bold text-[var(--text-primary)]">Recently Studied</h2>
@@ -211,7 +208,7 @@ const Dashboard = () => {
                 <Link key={resource.id} to={`/resources/${resource.id}`} className="block">
                   <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)]/40 hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-accent)]/45 transition-all flex items-center justify-between group">
                     <div className="flex items-center space-x-3.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-900 border border-[var(--border-color)] flex items-center justify-center text-[var(--color-secondary)] shrink-0 shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-white/50 border border-[var(--border-color)] flex items-center justify-center text-[var(--color-secondary)] shrink-0 shadow-sm">
                         <BookOpen className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
@@ -249,7 +246,7 @@ const Dashboard = () => {
         <Card elevation="sm" className="space-y-6 border border-[var(--border-color)] bg-[var(--color-card)]">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2.5">
-              <div className="p-2.5 rounded-xl bg-[var(--color-accent)]/10 text-[var(--color-accent)] border border-[var(--color-accent)]/20 shadow-[0_0_10px_rgba(139,92,246,0.05)]">
+              <div className="p-2.5 rounded-xl bg-[var(--color-accent)]/10 text-[var(--color-accent)] border border-[var(--color-accent)]/20">
                 <FileText className="w-5 h-5" />
               </div>
               <h2 className="text-lg font-bold text-[var(--text-primary)]">Recent Notes</h2>
@@ -272,7 +269,7 @@ const Dashboard = () => {
                 <Link key={note.id} to="/notes" className="block">
                   <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)]/40 hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-accent)]/45 transition-all flex items-center justify-between group">
                     <div className="flex items-center space-x-3.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-900 border border-[var(--border-color)] flex items-center justify-center text-[var(--color-accent)] shrink-0 shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-white/50 border border-[var(--border-color)] flex items-center justify-center text-[var(--color-accent)] shrink-0 shadow-sm">
                         <FileText className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">

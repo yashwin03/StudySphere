@@ -432,10 +432,10 @@ const ResourceDetail = () => {
             </div>
 
             {/* Viewer Container */}
-            <div className="bg-[#1e293b] flex items-center justify-center relative min-h-[500px] lg:min-h-[600px] h-[calc(100vh-20rem)]">
+            <div className="bg-[rgba(40,40,90,0.08)] flex items-center justify-center relative min-h-[500px] lg:min-h-[600px] h-[calc(100vh-20rem)]">
               {isPdf ? (
                 loadingPdf ? (
-                  <div className="flex flex-col items-center space-y-3 text-slate-400">
+                  <div className="flex flex-col items-center space-y-3 text-[var(--text-muted)]">
                     <Loader2 className="w-8 h-8 animate-spin text-[var(--color-accent)]" />
                     <span className="text-xs font-bold">Preparing textbook workspace...</span>
                   </div>
@@ -446,20 +446,20 @@ const ResourceDetail = () => {
                     onDownload={handleDownload}
                   />
                 ) : (
-                  <div className="flex flex-col items-center space-y-2 text-slate-400 p-8 text-center">
+                  <div className="flex flex-col items-center space-y-2 text-[var(--text-muted)] p-8 text-center">
                     <AlertTriangle className="w-8 h-8 text-[var(--color-warning)]" />
                     <span className="text-xs font-bold">{pdfError || 'Could not load preview.'}</span>
                     <button onClick={handleDownload} className="text-xs text-[var(--color-accent)] underline font-bold mt-1">Download & Open locally</button>
                   </div>
                 )
               ) : (
-                <div className="p-8 text-center space-y-4 max-w-sm text-slate-300">
-                  <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+                <div className="p-8 text-center space-y-4 max-w-sm text-[var(--text-secondary)]">
+                  <div className="w-12 h-12 rounded-full bg-white/60 flex items-center justify-center mx-auto text-[var(--text-muted)]">
                     <BookOpen className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-white">Document Study Desk</h4>
-                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                    <h4 className="text-sm font-bold text-[var(--text-primary)]">Document Study Desk</h4>
+                    <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
                       Only PDF documents can be loaded inline in this study workspace. Download the guide to study it locally.
                     </p>
                   </div>

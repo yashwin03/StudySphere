@@ -117,7 +117,7 @@ const CollectionDetail = ({ id }) => {
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
           </label>
           <div className="flex gap-2">
-            <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)]">
+            <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-primary)] text-white hover:bg-black">
               <Check className="w-4 h-4" /> Save
             </button>
             <button type="button" onClick={() => setEditing(false)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--radius-md)] text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
@@ -216,7 +216,7 @@ const CollectionList = () => {
           <p className="mt-2 text-[var(--text-secondary)]">Group resources for an exam, a subject or a project.</p>
         </div>
         {!creating && (
-          <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)]">
+          <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-primary)] text-white hover:bg-black">
             <Plus className="w-4 h-4" /> New collection
           </button>
         )}
@@ -235,7 +235,7 @@ const CollectionList = () => {
               value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
           </label>
           <div className="flex gap-2">
-            <button type="submit" disabled={!form.title.trim()} className="px-4 py-2 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-50">Create</button>
+            <button type="submit" disabled={!form.title.trim()} className="px-4 py-2 rounded-[var(--radius-md)] text-sm font-bold bg-[var(--color-primary)] text-white hover:bg-black disabled:opacity-50">Create</button>
             <button type="button" onClick={() => setCreating(false)} className="px-4 py-2 rounded-[var(--radius-md)] text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Cancel</button>
           </div>
         </form>

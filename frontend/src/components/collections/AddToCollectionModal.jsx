@@ -120,17 +120,18 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in">
+      <div className="absolute inset-0 bg-[var(--color-overlay)] backdrop-blur-sm" aria-hidden="true" />
+      <div className="glass-modal relative w-full max-w-md rounded-3xl overflow-hidden flex flex-col max-h-[85vh]">
         {/* Header */}
-        <div className="p-6 border-b border-slate-800/80 flex items-center justify-between shrink-0">
+        <div className="p-6 border-b border-[var(--border-color)] flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            <div className="p-2.5 rounded-xl bg-[var(--color-accent)]/10 text-[var(--color-accent)] border border-[var(--color-accent)]/20">
               <FolderPlus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white leading-tight">Add to Collection</h3>
-              <p className="text-xs text-slate-400 truncate max-w-[220px]">
+              <h3 className="text-base font-bold text-[var(--text-primary)] leading-tight">Add to Collection</h3>
+              <p className="text-xs text-[var(--text-muted)] truncate max-w-[220px]">
                 {resourceTitle || `Resource #${resourceId}`}
               </p>
             </div>
@@ -138,7 +139,7 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/60 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -147,15 +148,15 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
         {/* Content Body */}
         <div className="p-6 space-y-4 overflow-y-auto flex-1">
           {error && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center space-x-2">
+            <div className="p-3 rounded-xl bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/20 text-[var(--color-danger)] text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {loading ? (
-            <div className="py-8 text-center text-slate-400 space-y-2">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-indigo-400" />
+            <div className="py-8 text-center text-[var(--text-muted)] space-y-2">
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[var(--color-accent)]" />
               <p className="text-xs">Loading collections…</p>
             </div>
           ) : (
@@ -163,13 +164,13 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
               {/* Collection Checklist */}
               {collections.length === 0 && !showCreateForm ? (
                 <div className="py-6 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+                  <div className="w-12 h-12 rounded-2xl bg-white/60 text-[var(--text-muted)] flex items-center justify-center mx-auto">
                     <FolderKanban className="w-6 h-6" />
                   </div>
-                  <p className="text-xs text-slate-400">You have no collections yet.</p>
+                  <p className="text-xs text-[var(--text-muted)]">You have no collections yet.</p>
                   <button
                     onClick={() => setShowCreateForm(true)}
-                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[var(--color-accent)] hover:bg-[var(--color-accent)] text-white text-xs font-semibold transition"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Your First Collection</span>
@@ -189,14 +190,14 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
                         disabled={isToggling}
                         className={`w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition ${
                           isMember
-                            ? 'bg-indigo-500/10 border-indigo-500/30 text-white'
-                            : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/40'
+                            ? 'bg-[var(--color-accent)]/10 border-[var(--color-accent)]/30 text-[var(--text-primary)]'
+                            : 'bg-white/40 border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--border-color)] hover:bg-white/60'
                         } ${isToggling ? 'opacity-50' : ''}`}
                       >
                         <div className="min-w-0 pr-3">
-                          <h4 className="text-xs font-bold text-white truncate">{col.title}</h4>
+                          <h4 className="text-xs font-bold text-[var(--text-primary)] truncate">{col.title}</h4>
                           {col.description && (
-                            <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                            <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                               {col.description}
                             </p>
                           )}
@@ -205,8 +206,8 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
                         <div
                           className={`w-5 h-5 rounded-lg flex items-center justify-center border transition shrink-0 ${
                             isMember
-                              ? 'bg-indigo-600 border-indigo-500 text-white'
-                              : 'border-slate-700 bg-slate-800'
+                              ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white'
+                              : 'border-[var(--border-color)] bg-white/60'
                           }`}
                         >
                           {isMember && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -222,7 +223,7 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(true)}
-                  className="w-full py-2.5 rounded-2xl border border-dashed border-slate-700 hover:border-indigo-500/50 text-slate-400 hover:text-indigo-400 text-xs font-semibold flex items-center justify-center space-x-2 transition"
+                  className="w-full py-2.5 rounded-2xl border border-dashed border-[var(--border-color)] hover:border-[var(--color-accent)]/50 text-[var(--text-muted)] hover:text-[var(--color-accent)] text-xs font-semibold flex items-center justify-center space-x-2 transition"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Create New Collection</span>
@@ -233,14 +234,14 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
               {showCreateForm && (
                 <form
                   onSubmit={handleCreateCollection}
-                  className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3"
+                  className="p-4 rounded-2xl bg-white/45 border border-[var(--border-color)] space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">New Collection</span>
+                    <span className="text-xs font-bold text-[var(--text-primary)]">New Collection</span>
                     <button
                       type="button"
                       onClick={() => setShowCreateForm(false)}
-                      className="text-xs text-slate-400 hover:text-white"
+                      className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                     >
                       Cancel
                     </button>
@@ -252,7 +253,7 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder="Collection title (e.g. Midterm Prep)"
                     required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-white/50 border border-[var(--border-color)] text-[var(--text-primary)] text-xs placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--color-accent)]"
                   />
 
                   <textarea
@@ -260,13 +261,13 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
                     onChange={(e) => setNewDescription(e.target.value)}
                     placeholder="Description (optional)"
                     rows={2}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white/50 border border-[var(--border-color)] text-[var(--text-primary)] text-xs placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--color-accent)] resize-none"
                   />
 
                   <button
                     type="submit"
                     disabled={creating || !newTitle.trim()}
-                    className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition disabled:opacity-50 flex items-center justify-center space-x-2"
+                    className="w-full py-2 rounded-xl bg-[var(--color-accent)] hover:bg-[var(--color-accent)] text-white text-xs font-bold transition disabled:opacity-50 flex items-center justify-center space-x-2"
                   >
                     {creating ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -284,10 +285,10 @@ const AddToCollectionModal = ({ isOpen, onClose, resourceId, resourceTitle }) =>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/50 flex justify-end shrink-0">
+        <div className="p-4 border-t border-[var(--border-color)] bg-white/45 flex justify-end shrink-0">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+            className="px-4 py-2 rounded-xl bg-white/60 hover:bg-white/75 text-[var(--text-secondary)] text-xs font-semibold transition"
           >
             Done
           </button>

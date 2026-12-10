@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { GraduationCap, Mail, Lock, User, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import GlassBackdrop from '../components/glass/GlassBackdrop';
 
 const Register = () => {
   const { register } = useAuth();
@@ -51,20 +52,22 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden text-[var(--text-primary)]">
+    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden text-[var(--text-primary)]">
       
-      {/* Refined subtle ambient background without neon glow */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-1/2 -right-1/4 w-[1000px] h-[1000px] rounded-full bg-gradient-to-b from-[var(--color-surface)]/5 to-transparent opacity-50 blur-3xl"></div>
-      </div>
+      <GlassBackdrop />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 mb-8">
         <div className="flex justify-center mb-6">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[var(--color-accent)]/20 to-[var(--color-secondary)]/20 border border-[var(--color-accent)]/30 flex items-center justify-center shadow-lg shadow-[var(--color-accent)]/10">
-            <GraduationCap className="w-8 h-8 text-[var(--color-secondary)]" />
-          </div>
+          <Link
+            to="/"
+            title="StudySphere home"
+            className="w-16 h-16 rounded-full flex items-center justify-center text-white shadow-lg transition-transform hover:scale-105"
+            style={{ background: 'linear-gradient(135deg, var(--c1), var(--c2))' }}
+          >
+            <GraduationCap className="w-8 h-8" />
+          </Link>
         </div>
-        <h2 className="text-center text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+        <h2 className="text-center text-4xl font-black tracking-[-0.03em] text-[var(--text-primary)]">
           Join StudySphere
         </h2>
         <p className="mt-3 text-center text-sm text-[var(--text-muted)]">
@@ -73,7 +76,7 @@ const Register = () => {
       </div>
 
       <div className="mt-2 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <Card elevation="lg" className="py-8 px-6 sm:px-10 border border-slate-200/20 bg-[var(--color-surface)]">
+        <Card elevation="lg" radius={28} className="py-8 px-6 sm:px-10">
           {error && (
             <div className="mb-6 p-4 rounded-xl bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/20 flex items-start space-x-3 text-[var(--color-danger)] text-sm">
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -87,7 +90,7 @@ const Register = () => {
                 Full Name
               </label>
               <div className="relative rounded-xl shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--text-muted)]">
                   <User className="w-5 h-5" />
                 </div>
                 <input
@@ -98,7 +101,7 @@ const Register = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Johnson"
-                  className="block w-full pl-11 pr-4 py-3 bg-[var(--color-card)] border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent text-sm transition shadow-sm"
+                  className="block w-full pl-11 pr-4 py-3 bg-white/60 border border-white/70 rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent text-sm transition shadow-sm"
                 />
               </div>
             </div>
@@ -108,7 +111,7 @@ const Register = () => {
                 Email Address
               </label>
               <div className="relative rounded-xl shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--text-muted)]">
                   <Mail className="w-5 h-5" />
                 </div>
                 <input
@@ -119,7 +122,7 @@ const Register = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="student@university.edu"
-                  className="block w-full pl-11 pr-4 py-3 bg-[var(--color-card)] border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent text-sm transition shadow-sm"
+                  className="block w-full pl-11 pr-4 py-3 bg-white/60 border border-white/70 rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent text-sm transition shadow-sm"
                 />
               </div>
             </div>
@@ -129,7 +132,7 @@ const Register = () => {
                 Password
               </label>
               <div className="relative rounded-xl shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--text-muted)]">
                   <Lock className="w-5 h-5" />
                 </div>
                 <input
@@ -140,7 +143,7 @@ const Register = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="block w-full pl-11 pr-4 py-3 bg-[var(--color-card)] border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent text-sm transition shadow-sm"
+                  className="block w-full pl-11 pr-4 py-3 bg-white/60 border border-white/70 rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent text-sm transition shadow-sm"
                 />
               </div>
             </div>
@@ -150,7 +153,7 @@ const Register = () => {
               data-testid="register-submit-btn"
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 mt-2 bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-white shadow-lg shadow-[var(--color-accent)]/20"
+              className="w-full py-3.5 mt-2"
             >
               {loading ? (
                 <>
@@ -166,7 +169,7 @@ const Register = () => {
             </Button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-slate-200 text-center">
+          <div className="mt-6 pt-6 border-t border-[var(--border-color)] text-center">
             <p className="text-sm text-[var(--text-secondary)]">
               Already have an account?{' '}
               <Link to="/login" className="font-semibold text-[var(--color-accent)] hover:text-[var(--color-primary)] transition">
