@@ -17,13 +17,18 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !email || !password) {
+    if (!name.trim() || !email || !password) {
       setError('Please fill in all required fields');
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long');
+      return;
+    }
+
+    if (new TextEncoder().encode(password).length > 72) {
+      setError('Password is too long (maximum 72 characters)');
       return;
     }
 
@@ -134,7 +139,7 @@ const Register = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   className="block w-full pl-11 pr-4 py-3 bg-[var(--color-card)] border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent text-sm transition shadow-sm"
                 />
               </div>

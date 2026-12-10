@@ -4,6 +4,7 @@ import ResourceFilter from '../components/resources/ResourceFilter';
 import ResourceList from '../components/resources/ResourceList';
 import ResourceUpload from '../components/resources/ResourceUpload';
 import AddToCollectionModal from '../components/collections/AddToCollectionModal';
+import SemanticSearch from '../components/resources/SemanticSearch';
 import { BookOpen, FolderKanban, Upload } from 'lucide-react';
 import Button from '../components/ui/Button';
 
@@ -131,6 +132,9 @@ const Resources = () => {
           </Button>
         </div>
       </div>
+
+      {/* ── Search by meaning inside document text ── */}
+      <SemanticSearch />
 
       {/* ── Filter bar ── */}
       <ResourceFilter

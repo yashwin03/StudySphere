@@ -9,17 +9,13 @@ import {
   FileText,
   Search,
   Plus,
-  Trash2,
   Edit3,
   Download,
   Calendar,
-  ExternalLink,
   BookOpen,
   AlertTriangle,
-  Loader2,
   Pin,
   Tag,
-  ArrowUpDown,
   SortAsc,
 } from 'lucide-react';
 

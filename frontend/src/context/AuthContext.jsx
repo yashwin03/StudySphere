@@ -22,10 +22,17 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem('studysphere_token') || null);
   const [loading, setLoading] = useState(true);
 
-  // Validate token and load user profile on startup
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('studysphere_token');
+    localStorage.removeItem('studysphere_user');
+  };
+
+  // Validate the stored token and load the user profile once, on startup.
   useEffect(() => {
     const initializeAuth = async () => {
-      if (token) {
+      if (localStorage.getItem('studysphere_token')) {
         try {
           const profileRes = await authService.getProfile();
           if (profileRes.success && profileRes.data) {
@@ -33,8 +40,13 @@ export const AuthProvider = ({ children }) => {
             localStorage.setItem('studysphere_user', JSON.stringify(profileRes.data));
           }
         } catch (err) {
-          console.error('Failed to restore session:', err);
-          logout();
+          // Only a 401 means the token is bad. A network error or a backend
+          // restart should not sign the student out; keep the cached user.
+          if (err.response?.status === 401) {
+            logout();
+          } else {
+            console.error('Could not reach the server to refresh the session:', err);
+          }
         }
       }
       setLoading(false);
@@ -60,7 +72,7 @@ export const AuthProvider = ({ children }) => {
             setUser(fullProfile.data);
             localStorage.setItem('studysphere_user', JSON.stringify(fullProfile.data));
           }
-        } catch (profileErr) {
+        } catch {
           // Ignore if full profile fails, basic user data is stored
         }
 
@@ -85,13 +97,6 @@ export const AuthProvider = ({ children }) => {
       const message = authErrorMessage(err, 'Registration failed. Email may already be in use.');
       return { success: false, error: message };
     }
-  };
-
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem('studysphere_token');
-    localStorage.removeItem('studysphere_user');
   };
 
   const refreshUser = async () => {

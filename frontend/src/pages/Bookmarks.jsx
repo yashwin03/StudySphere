@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { bookmarkService } from '../services/api';
 import ResourceList from '../components/resources/ResourceList';
-import { Bookmark, Search, BookmarkCheck, RefreshCw } from 'lucide-react';
+import { Bookmark, Search, BookmarkCheck } from 'lucide-react';
 import Card from '../components/ui/Card';
 
 const Bookmarks = () => {

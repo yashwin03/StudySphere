@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
-import { User, Mail, GraduationCap, Building2, BookOpen, Save, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { User, GraduationCap, Building2, BookOpen, Save, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 

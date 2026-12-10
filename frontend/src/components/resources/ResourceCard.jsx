@@ -4,11 +4,9 @@ import {
   FileText,
   BookOpen,
   Building2,
-  User,
   Layers,
   Bookmark,
   FolderPlus,
-  ArrowRight,
   BookMarked,
 } from 'lucide-react';
 

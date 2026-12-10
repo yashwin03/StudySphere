@@ -9,13 +9,10 @@ import {
   Check,
   Download,
   RefreshCw,
-  BookOpen,
   Info,
   WifiOff,
   FileText,
-  BookMarked,
   Brain,
-  GraduationCap,
   CheckCircle,
 } from 'lucide-react';
 
@@ -207,7 +204,6 @@ const StudyPromptSection = ({ resourceId, resourceTitle }) => {
               {steps.map((step, idx) => {
                 const isActive = idx === generationStep;
                 const isCompleted = idx < generationStep;
-                const isPending = idx > generationStep;
 
                 return (
                   <div

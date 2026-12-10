@@ -12,6 +12,8 @@ import {
   BookOpen,
   Bookmark,
   FileText,
+  Bot,
+  FolderOpen,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 
@@ -28,6 +30,8 @@ const DashboardLayout = () => {
   const navItems = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Resources', path: '/resources', icon: FolderKanban },
+    { name: 'AI Assistant', path: '/assistant', icon: Bot },
+    { name: 'Collections', path: '/collections', icon: FolderOpen },
     { name: 'Bookmarks', path: '/bookmarks', icon: Bookmark },
     { name: 'Study Notes', path: '/notes', icon: FileText },
     { name: 'Profile', path: '/profile', icon: User },

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import { resourceService, bookmarkService, studyNoteService } from '../services/api';
+import { resourceService, bookmarkService, studyNoteService, conversationService } from '../services/api';
 import {
   BookOpen,
   User,
@@ -15,7 +15,7 @@ import {
   Plus,
   Clock,
   ChevronRight,
-  TrendingUp,
+  Bot,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -25,6 +25,8 @@ const Dashboard = () => {
   const [resources, setResources] = useState([]);
   const [notes, setNotes] = useState([]);
   const [bookmarkCount, setBookmarkCount] = useState(0);
+  const [conversationCount, setConversationCount] = useState(0);
+  const [newToday, setNewToday] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -32,15 +34,24 @@ const Dashboard = () => {
     const loadDashboardData = async () => {
       setLoading(true);
       try {
-        const [rData, bData, nData] = await Promise.all([
+        const [rData, bData, nData, cData] = await Promise.all([
           resourceService.getResources().catch(() => []),
           bookmarkService.getBookmarkedIds().catch(() => ({ bookmarked_ids: [] })),
           studyNoteService.getNotes().catch(() => []),
+          conversationService.getConversations().catch(() => []),
         ]);
         if (active) {
           setResources(Array.isArray(rData) ? rData : []);
           setBookmarkCount(Array.isArray(bData?.bookmarked_ids) ? bData.bookmarked_ids.length : 0);
           setNotes(Array.isArray(nData) ? nData : []);
+          setConversationCount(Array.isArray(cData) ? cData.length : 0);
+          // created_at is naive UTC from the API.
+          const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+          setNewToday(
+            (Array.isArray(rData) ? rData : []).filter(
+              (r) => r.created_at && Date.parse(`${r.created_at}Z`) >= dayAgo,
+            ).length,
+          );
         }
       } catch (err) {
         console.error('Failed to load dashboard metrics:', err);
@@ -70,8 +81,8 @@ const Dashboard = () => {
     .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0))
     .slice(0, 3);
 
-  // Custom mock study progress percentage based on assets
-  const progressPercentage = Math.min(100, Math.max(15, (totalResources * 5) + (totalNotes * 8)));
+  const myUploads = resources.filter((r) => r.uploader_id === user?.id).length;
+  const pinnedNotes = notes.filter((n) => n.pinned).length;
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -142,10 +153,10 @@ const Dashboard = () => {
       {/* ── Premium Floating Statistics ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
         {[
-          { label: 'Library Resources', value: loading ? '...' : `${totalResources} Resources`, desc: `${uniqueSubjects} ${uniqueSubjects === 1 ? 'subject' : 'subjects'} covered`, icon: BookOpen, accent: 'text-[var(--color-secondary)] bg-[var(--color-secondary)]/10 border-[var(--color-secondary)]/20 shadow-[0_0_10px_rgba(34,211,238,0.1)]', trend: '+2 new today' },
-          { label: 'Notebook Annotation', value: loading ? '...' : `${totalNotes} Study Notes`, desc: 'Personal study guides', icon: FileText, accent: 'text-[var(--color-accent)] bg-[var(--color-accent)]/10 border-[var(--color-accent)]/20 shadow-[0_0_10px_rgba(139,92,246,0.1)]', trend: 'Auto-saved' },
+          { label: 'Library Resources', value: loading ? '...' : `${totalResources} Resources`, desc: `${uniqueSubjects} ${uniqueSubjects === 1 ? 'subject' : 'subjects'} covered`, icon: BookOpen, accent: 'text-[var(--color-secondary)] bg-[var(--color-secondary)]/10 border-[var(--color-secondary)]/20 shadow-[0_0_10px_rgba(34,211,238,0.1)]', trend: newToday ? `+${newToday} in 24h` : `${myUploads} yours` },
+          { label: 'Notebook Annotation', value: loading ? '...' : `${totalNotes} Study Notes`, desc: 'Personal study guides', icon: FileText, accent: 'text-[var(--color-accent)] bg-[var(--color-accent)]/10 border-[var(--color-accent)]/20 shadow-[0_0_10px_rgba(139,92,246,0.1)]', trend: `${pinnedNotes} pinned` },
           { label: 'Bookmarks', value: loading ? '...' : `${bookmarkCount} Bookmarked`, desc: 'Pinned library content', icon: Bookmark, accent: 'text-[var(--color-warning)] bg-[var(--color-warning)]/10 border-[var(--color-warning)]/20 shadow-[0_0_10px_rgba(245,158,11,0.1)]', trend: 'Saved' },
-          { label: 'Study Progress', value: loading ? '...' : `${progressPercentage}% Progress`, desc: 'Overall milestone completion', icon: TrendingUp, accent: 'text-[var(--color-success)] bg-[var(--color-success)]/10 border-[var(--color-success)]/20 shadow-[0_0_10px_rgba(52,211,153,0.1)]', trend: 'On track' },
+          { label: 'AI Conversations', value: loading ? '...' : `${conversationCount} ${conversationCount === 1 ? 'Chat' : 'Chats'}`, desc: 'With the study assistant', icon: Bot, accent: 'text-[var(--color-success)] bg-[var(--color-success)]/10 border-[var(--color-success)]/20 shadow-[0_0_10px_rgba(52,211,153,0.1)]', trend: 'From your docs' },
         ].map(({ label, value, desc, icon: Icon, accent, trend }) => (
           <Card
             key={label}
