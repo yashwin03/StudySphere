@@ -25,6 +25,7 @@ class ChatRequest(BaseModel):
 class ChatSource(BaseModel):
     resource_id: int
     score: float
+    title: str | None = None
 
 
 class ChatResponse(BaseModel):

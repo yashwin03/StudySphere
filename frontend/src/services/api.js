@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+const API_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -21,17 +21,32 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// Clear the session and send the user to the login page.
+const handleUnauthorized = () => {
+  localStorage.removeItem('studysphere_token');
+  localStorage.removeItem('studysphere_user');
+  if (!window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/register')) {
+    window.location.href = '/login';
+  }
+};
+
+// Turn a FastAPI error body into one readable sentence.
+export const apiErrorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    const text = detail.map((item) => item?.msg?.replace(/^Value error, /, '')).filter(Boolean).join(' ');
+    if (text) return text;
+  }
+  return fallback;
+};
+
 // Response Interceptor: Handle global errors (e.g., 401 Unauthorized)
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      // Clear token on authentication failure
-      localStorage.removeItem('studysphere_token');
-      localStorage.removeItem('studysphere_user');
-      if (!window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/register')) {
-        window.location.href = '/login';
-      }
+      handleUnauthorized();
     }
     return Promise.reject(error);
   }
@@ -86,11 +101,15 @@ export const resourceService = {
     return response.data;
   },
 
-  // Semantic search method – posts query to backend FAISS search endpoint
-  searchResources: async (query, topK = 5) => {
+  // Semantic search: returns { query, results: [{ resource_id, title, chunk, score }] }
+  searchResources: async (query, topK = 10) => {
     const payload = { query, top_k: topK };
     const response = await api.post('/search/', payload);
-    // Backend returns { query: ..., results: [...] }
+    return response.data;
+  },
+
+  deleteResource: async (id) => {
+    const response = await api.delete(`/resources/${id}`);
     return response.data;
   },
 
@@ -167,7 +186,7 @@ export const conversationService = {
   sendMessageStream: async (
     conversationId,
     question,
-    { onToken, onComplete, onError, signal } = {}
+    { onSources, onToken, onComplete, onError, signal } = {}
   ) => {
     const token = localStorage.getItem('studysphere_token');
     const response = await fetch(`${API_URL}/conversations/${conversationId}/messages/stream`, {
@@ -179,6 +198,10 @@ export const conversationService = {
       body: JSON.stringify({ question: question.trim() }),
       signal,
     });
+
+    if (response.status === 401) {
+      handleUnauthorized();
+    }
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({ detail: 'Streaming failed' }));
@@ -208,9 +231,9 @@ export const conversationService = {
         const lines = eventBlock.split('\n');
         for (const line of lines) {
           if (line.startsWith('event:')) {
-            eventType = line.replace('event:', '').trim();
+            eventType = line.slice(6).trim();
           } else if (line.startsWith('data:')) {
-            eventDataRaw += line.replace('data:', '').trim();
+            eventDataRaw += line.slice(5).trim();
           }
         }
 
@@ -218,7 +241,9 @@ export const conversationService = {
 
         try {
           const parsed = JSON.parse(eventDataRaw);
-          if (eventType === 'token' && parsed.text) {
+          if (eventType === 'sources') {
+            onSources?.(parsed.sources || []);
+          } else if (eventType === 'token' && parsed.text) {
             onToken?.(parsed.text);
           } else if (eventType === 'complete') {
             onComplete?.(parsed);

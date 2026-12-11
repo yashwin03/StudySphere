@@ -1,5 +1,8 @@
 from pathlib import Path
 import json
+import os
+import tempfile
+import threading
 
 import faiss
 import numpy as np
@@ -7,7 +10,7 @@ import numpy as np
 
 VECTOR_DIMENSION = 384
 
-VECTOR_STORE_DIR = Path("vector_store")
+VECTOR_STORE_DIR = Path(os.environ.get("VECTOR_STORE_DIR", "vector_store"))
 VECTOR_STORE_DIR.mkdir(
     parents=True,
     exist_ok=True,
@@ -17,44 +20,65 @@ INDEX_PATH = VECTOR_STORE_DIR / "resources.index"
 METADATA_PATH = VECTOR_STORE_DIR / "metadata.json"
 
 
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Write to a temp file in the same directory, then rename over the target."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 class FAISSStore:
+    """
+    Flat inner-product index (cosine similarity on normalized vectors) plus a
+    parallel metadata list. Invariant: metadata[i] describes the vector at
+    position i of the index, and metadata[i]["index"] == i.
+
+    A single process-wide lock guards every read and write, because uploads and
+    deletes run on FastAPI's worker threads.
+
+    This store lives in process memory, so run the API with ONE worker process.
+    """
+
     def __init__(self):
+        self._lock = threading.RLock()
         self.index = self._load_index()
         self.metadata = self._load_metadata()
+        if self.index.ntotal != len(self.metadata):
+            # Index and metadata drifted apart (e.g. a crash between the two
+            # writes in an older version). Positions can no longer be trusted.
+            raise RuntimeError(
+                f"Vector store at {VECTOR_STORE_DIR} is inconsistent: "
+                f"{self.index.ntotal} vectors but {len(self.metadata)} metadata entries. "
+                "Rebuild it with: python reindex.py"
+            )
+
+    # ------------------------------------------------------------------ io
 
     def _load_index(self):
         if INDEX_PATH.exists():
-            return faiss.read_index(
-                str(INDEX_PATH)
-            )
-
-        return faiss.IndexFlatIP(
-            VECTOR_DIMENSION
-        )
+            return faiss.read_index(str(INDEX_PATH))
+        return faiss.IndexFlatIP(VECTOR_DIMENSION)
 
     def _load_metadata(self):
         if METADATA_PATH.exists():
-            with open(
-                METADATA_PATH,
-                "r",
-                encoding="utf-8",
-            ) as file:
+            with open(METADATA_PATH, "r", encoding="utf-8") as file:
                 return json.load(file)
-
         return []
 
-    def _save_metadata(self):
-        with open(
+    def _persist(self):
+        index_bytes = faiss.serialize_index(self.index).tobytes()
+        _atomic_write_bytes(INDEX_PATH, index_bytes)
+        _atomic_write_bytes(
             METADATA_PATH,
-            "w",
-            encoding="utf-8",
-        ) as file:
-            json.dump(
-                self.metadata,
-                file,
-                ensure_ascii=False,
-                indent=2,
-            )
+            json.dumps(self.metadata, ensure_ascii=False, indent=2).encode("utf-8"),
+        )
+
+    # -------------------------------------------------------------- writes
 
     def add_embeddings(
         self,
@@ -65,116 +89,68 @@ class FAISSStore:
         if len(embeddings) == 0:
             return
 
-        vectors = np.asarray(
-            embeddings,
-            dtype="float32",
-        )
+        vectors = np.asarray(embeddings, dtype="float32")
 
-        start_index = self.index.ntotal
-
-        self.index.add(vectors)
-
-        for offset, chunk in enumerate(chunks):
-            self.metadata.append(
-                {
-                    "index": start_index + offset,
-                    "resource_id": resource_id,
-                    "chunk": chunk,
-                }
-            )
-
-        faiss.write_index(
-            self.index,
-            str(INDEX_PATH),
-        )
-
-        self._save_metadata()
-
-    def delete_resource_vectors(self, resource_id: int):
-        """
-        Safely remove all vector embeddings and metadata entries for a resource,
-        then rebuild the FAISS IndexFlatIP to maintain 1:1 index alignment.
-        """
-        remaining_items = [
-            item
-            for item in self.metadata
-            if item.get("resource_id") != resource_id
-        ]
-
-        if len(remaining_items) == len(self.metadata):
-            # Resource had no vectors in the store; safe and idempotent no-op
-            return
-
-        from app.ai.embeddings.embedder import embedder
-
-        self.index = faiss.IndexFlatIP(VECTOR_DIMENSION)
-        self.metadata = []
-
-        if remaining_items:
-            chunks = [item["chunk"] for item in remaining_items]
-            embeddings = embedder.encode(chunks)
-            vectors = np.asarray(
-                embeddings,
-                dtype="float32",
-            )
+        with self._lock:
+            start_index = self.index.ntotal
             self.index.add(vectors)
 
-            for idx, item in enumerate(remaining_items):
+            for offset, chunk in enumerate(chunks):
                 self.metadata.append(
                     {
-                        "index": idx,
-                        "resource_id": item["resource_id"],
-                        "chunk": item["chunk"],
+                        "index": start_index + offset,
+                        "resource_id": resource_id,
+                        "chunk": chunk,
                     }
                 )
 
-        faiss.write_index(
-            self.index,
-            str(INDEX_PATH),
-        )
-        self._save_metadata()
+            self._persist()
 
-    def sync_with_active_resources(self, active_resource_ids: set[int]):
-        """
-        Prune any stale vectors/metadata whose resource_id is not in active_resource_ids.
-        """
-        remaining_items = [
-            item
-            for item in self.metadata
-            if item.get("resource_id") in active_resource_ids
+    def _remove_where(self, should_remove) -> int:
+        """Drop vectors whose metadata matches; no re-embedding needed."""
+        positions = [
+            i for i, item in enumerate(self.metadata) if should_remove(item)
         ]
+        if not positions:
+            return 0
 
-        if len(remaining_items) == len(self.metadata):
-            return
+        # IndexFlat.remove_ids shifts the remaining vectors down while keeping
+        # their relative order, so the surviving metadata keeps lining up.
+        self.index.remove_ids(np.asarray(positions, dtype="int64"))
 
-        from app.ai.embeddings.embedder import embedder
+        removed = set(positions)
+        survivors = [
+            item for i, item in enumerate(self.metadata) if i not in removed
+        ]
+        self.metadata = [
+            {**item, "index": new_position}
+            for new_position, item in enumerate(survivors)
+        ]
+        self._persist()
+        return len(positions)
 
-        self.index = faiss.IndexFlatIP(VECTOR_DIMENSION)
-        self.metadata = []
-
-        if remaining_items:
-            chunks = [item["chunk"] for item in remaining_items]
-            embeddings = embedder.encode(chunks)
-            vectors = np.asarray(
-                embeddings,
-                dtype="float32",
+    def delete_resource_vectors(self, resource_id: int) -> int:
+        """Remove every vector belonging to a resource. Idempotent."""
+        with self._lock:
+            return self._remove_where(
+                lambda item: item.get("resource_id") == resource_id
             )
-            self.index.add(vectors)
 
-            for idx, item in enumerate(remaining_items):
-                self.metadata.append(
-                    {
-                        "index": idx,
-                        "resource_id": item["resource_id"],
-                        "chunk": item["chunk"],
-                    }
-                )
+    def sync_with_active_resources(self, active_resource_ids: set[int]) -> int:
+        """Prune vectors whose resource no longer exists in the database."""
+        with self._lock:
+            return self._remove_where(
+                lambda item: item.get("resource_id") not in active_resource_ids
+            )
 
-        faiss.write_index(
-            self.index,
-            str(INDEX_PATH),
-        )
-        self._save_metadata()
+    def reset(self):
+        """Empty the store (used by the reindex script)."""
+        with self._lock:
+            self.index = faiss.IndexFlatIP(VECTOR_DIMENSION)
+            self.metadata = []
+            self._persist()
+
+    # --------------------------------------------------------------- reads
 
     def search(
         self,
@@ -182,74 +158,52 @@ class FAISSStore:
         top_k: int = 5,
         resource_id: int | None = None,
         active_resource_ids: set[int] | None = None,
+        min_score: float | None = None,
     ):
-        if self.index.ntotal == 0:
-            return []
+        query = np.asarray([embedding], dtype="float32")
 
-        query = np.asarray(
-            [embedding],
-            dtype="float32",
-        )
+        with self._lock:
+            total = self.index.ntotal
+            if total == 0 or top_k <= 0:
+                return []
 
-        # When filtering by resource_id we search a larger candidate
-        # pool to ensure we get up to top_k results after filtering.
-        if resource_id is not None or active_resource_ids is not None:
-            candidate_k = min(
-                self.index.ntotal,
-                max(top_k * 20, 100),
-            )
-        else:
-            candidate_k = min(top_k, self.index.ntotal)
+            filtering = resource_id is not None or active_resource_ids is not None
+            # A flat index scores every vector anyway, so asking for all of them
+            # when filtering costs little and guarantees a scoped search sees
+            # every chunk of its resource, not just the global top few hundred.
+            candidate_k = total if filtering else min(top_k, total)
 
-        scores, indices = self.index.search(
-            query,
-            candidate_k,
-        )
+            scores, indices = self.index.search(query, candidate_k)
 
-        results = []
+            results = []
+            for position, score in zip(indices[0], scores[0]):
+                if position < 0:
+                    continue
+                if min_score is not None and score < min_score:
+                    break  # results are sorted by score, descending
 
-        for index, score in zip(
-            indices[0],
-            scores[0],
-        ):
-            if index == -1:
-                continue
+                metadata = self.metadata[int(position)]
 
-            metadata = next(
-                (
-                    item
-                    for item in self.metadata
-                    if item["index"] == int(index)
-                ),
-                None,
-            )
+                if resource_id is not None and metadata["resource_id"] != resource_id:
+                    continue
+                if (
+                    active_resource_ids is not None
+                    and metadata["resource_id"] not in active_resource_ids
+                ):
+                    continue
 
-            if metadata is None:
-                continue
+                results.append(
+                    {
+                        "resource_id": metadata["resource_id"],
+                        "chunk": metadata["chunk"],
+                        "score": float(score),
+                    }
+                )
 
-            # Apply resource_id filter if specified
-            if resource_id is not None and metadata["resource_id"] != resource_id:
-                continue
+                if len(results) >= top_k:
+                    break
 
-            # Apply active_resource_ids filter (retrieval-time validation)
-            if (
-                active_resource_ids is not None
-                and metadata["resource_id"] not in active_resource_ids
-            ):
-                continue
-
-            results.append(
-                {
-                    "resource_id": metadata["resource_id"],
-                    "chunk": metadata["chunk"],
-                    "score": float(score),
-                }
-            )
-
-            if len(results) >= top_k:
-                break
-
-        return results
+            return results
 
 
-vector_store = FAISSStore()
+vector_store = FAISSStore()

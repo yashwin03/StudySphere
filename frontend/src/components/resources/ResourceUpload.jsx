@@ -37,17 +37,17 @@ const EMPTY_FORM = {
 // ─── Small reusable field wrapper ────────────────────────────────────────────
 const Field = ({ label, icon: Icon, children, required }) => (
   <div>
-    <label className="flex items-center space-x-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+    <label className="flex items-center space-x-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
       {Icon && <Icon className="w-3.5 h-3.5" />}
       <span>{label}</span>
-      {required && <span className="text-indigo-400 ml-0.5">*</span>}
+      {required && <span className="text-[var(--color-accent)] ml-0.5">*</span>}
     </label>
     {children}
   </div>
 );
 
 const inputCls =
-  'w-full px-3 py-2.5 bg-slate-800/90 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm transition';
+  'w-full px-3 py-2.5 bg-white/60 border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] text-sm transition';
 
 // ─── Main component ───────────────────────────────────────────────────────────
 const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
@@ -195,24 +195,24 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
     >
       {/* Dim overlay — click to close (only if not uploading) */}
       <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        className="absolute inset-0 bg-[var(--color-overlay)] backdrop-blur-sm"
         onClick={() => { if (!uploading) onClose(); }}
       />
 
       {/* Modal panel */}
       <div
         ref={modalRef}
-        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-slate-950 border border-slate-800 shadow-2xl shadow-black/60 flex flex-col"
+        className="glass-modal relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl flex flex-col"
       >
         {/* ── Header ── */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-800 shrink-0">
+        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[var(--border-color)] shrink-0">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-600/30">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--color-accent)] to-[var(--color-accent-hover)] flex items-center justify-center shadow-lg shadow-[var(--color-accent)]/20">
               <FilePlus2 className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Upload Resource</h2>
-              <p className="text-xs text-slate-400">Share academic material with the community</p>
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">Upload Resource</h2>
+              <p className="text-xs text-[var(--text-muted)]">Share academic material with the community</p>
             </div>
           </div>
 
@@ -220,7 +220,7 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
             type="button"
             onClick={() => { if (!uploading) onClose(); }}
             disabled={uploading}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition disabled:opacity-40"
+            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/60 transition disabled:opacity-40"
             aria-label="Close upload modal"
           >
             <X className="w-5 h-5" />
@@ -232,26 +232,26 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
 
           {/* API Error banner */}
           {apiError && (
-            <div className="flex items-start space-x-3 p-4 rounded-2xl bg-red-500/10 border border-red-500/30">
-              <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-              <p className="text-red-300 text-sm leading-relaxed">{apiError}</p>
+            <div className="flex items-start space-x-3 p-4 rounded-2xl bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/30">
+              <AlertCircle className="w-5 h-5 text-[var(--color-danger)] shrink-0 mt-0.5" />
+              <p className="text-[var(--color-danger)] text-sm leading-relaxed">{apiError}</p>
             </div>
           )}
 
           {/* Success banner */}
           {successMsg && (
-            <div className="flex items-start space-x-3 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-              <p className="text-emerald-300 text-sm leading-relaxed">{successMsg}</p>
+            <div className="flex items-start space-x-3 p-4 rounded-2xl bg-[var(--color-success)]/10 border border-[var(--color-success)]/30">
+              <CheckCircle2 className="w-5 h-5 text-[var(--color-success)] shrink-0 mt-0.5" />
+              <p className="text-[var(--color-success)] text-sm leading-relaxed">{successMsg}</p>
             </div>
           )}
 
           {/* ── File picker ── */}
           <div>
-            <label className="flex items-center space-x-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="flex items-center space-x-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
               <FileText className="w-3.5 h-3.5" />
               <span>Document</span>
-              <span className="text-indigo-400 ml-0.5">*</span>
+              <span className="text-[var(--color-accent)] ml-0.5">*</span>
             </label>
 
             <button
@@ -260,8 +260,8 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
               disabled={uploading}
               className={`w-full flex items-center justify-center space-x-3 px-4 py-5 rounded-2xl border-2 border-dashed transition
                 ${file
-                  ? 'border-indigo-500/60 bg-indigo-500/5 text-indigo-300'
-                  : 'border-slate-700 bg-slate-900/40 text-slate-400 hover:border-indigo-500/40 hover:bg-slate-900/60'
+                  ? 'border-[var(--color-accent)]/60 bg-[var(--color-accent)]/5 text-[var(--color-accent)]'
+                  : 'border-[var(--border-color)] bg-white/50 text-[var(--text-muted)] hover:border-[var(--color-accent)]/40 hover:bg-white/50'
                 }
                 disabled:opacity-50`}
             >
@@ -269,7 +269,7 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
                 <>
                   <FileText className="w-5 h-5 shrink-0" />
                   <span className="text-sm font-medium truncate max-w-xs">{file.name}</span>
-                  <span className="text-xs text-slate-500 shrink-0">
+                  <span className="text-xs text-[var(--text-muted)] shrink-0">
                     ({(file.size / 1024 / 1024).toFixed(2)} MB)
                   </span>
                 </>
@@ -278,7 +278,7 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
                   <Upload className="w-5 h-5 shrink-0" />
                   <div className="text-left">
                     <p className="text-sm font-medium">Click to select a PDF</p>
-                    <p className="text-xs text-slate-500">PDF only · max {MAX_FILE_MB} MB · AI-processed on upload</p>
+                    <p className="text-xs text-[var(--text-muted)]">PDF only · max {MAX_FILE_MB} MB · AI-processed on upload</p>
                   </div>
                 </>
               )}
@@ -294,7 +294,7 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
             />
 
             {fileError && (
-              <p className="mt-1.5 text-xs text-red-400 flex items-center space-x-1">
+              <p className="mt-1.5 text-xs text-[var(--color-danger)] flex items-center space-x-1">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{fileError}</span>
               </p>
@@ -314,7 +314,7 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
               maxLength={255}
             />
             {formErrors.title && (
-              <p className="mt-1 text-xs text-red-400">{formErrors.title}</p>
+              <p className="mt-1 text-xs text-[var(--color-danger)]">{formErrors.title}</p>
             )}
           </Field>
 
@@ -400,32 +400,32 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
           {/* ── Upload progress bar ── */}
           {uploading && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span className="flex items-center space-x-1.5">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--color-accent)]" />
                   <span>Uploading and processing…</span>
                 </span>
-                <span className="font-semibold text-indigo-400">{progress}%</span>
+                <span className="font-semibold text-[var(--color-accent)]">{progress}%</span>
               </div>
-              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-300"
+                  className="h-full bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-accent-hover)] rounded-full transition-all duration-300"
                   style={{ width: `${progress}%` }}
                 />
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 The backend is extracting text, generating embeddings, and indexing your PDF. This may take a moment.
               </p>
             </div>
           )}
 
           {/* ── Footer actions ── */}
-          <div className="flex items-center justify-end space-x-3 pt-2 border-t border-slate-800 shrink-0">
+          <div className="flex items-center justify-end space-x-3 pt-2 border-t border-[var(--border-color)] shrink-0">
             <button
               type="button"
               onClick={() => { if (!uploading) onClose(); }}
               disabled={uploading}
-              className="px-5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 font-semibold text-sm transition disabled:opacity-40"
+              className="px-5 py-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/60 font-semibold text-sm transition disabled:opacity-40"
             >
               Cancel
             </button>
@@ -433,7 +433,7 @@ const ResourceUpload = ({ isOpen, onClose, onUploadSuccess }) => {
             <button
               type="submit"
               disabled={uploading}
-              className="inline-flex items-center space-x-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+              className="inline-flex items-center space-x-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-accent-hover)] hover:from-[var(--color-accent)] hover:to-[var(--color-accent-hover)] text-white font-semibold text-sm shadow-lg shadow-[var(--color-accent)]/20 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
             >
               {uploading ? (
                 <>

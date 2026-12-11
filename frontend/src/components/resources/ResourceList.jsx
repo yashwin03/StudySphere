@@ -44,7 +44,7 @@ const ResourceList = ({
         <div className="w-14 h-14 rounded-2xl bg-[var(--color-danger)]/20 text-[var(--color-danger)] flex items-center justify-center mx-auto">
           <AlertCircle className="w-7 h-7" />
         </div>
-        <h3 className="text-lg font-bold text-white">Failed to Load Resources</h3>
+        <h3 className="text-lg font-bold text-[var(--text-primary)]">Failed to Load Resources</h3>
         <p className="text-[var(--text-secondary)] text-xs leading-relaxed font-semibold">{error}</p>
         <button
           onClick={onRetry}
@@ -67,7 +67,7 @@ const ResourceList = ({
           <FolderSearch className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h3 className="text-xl font-extrabold text-white">Your knowledge library is waiting.</h3>
+          <h3 className="text-xl font-extrabold text-[var(--text-primary)]">Your knowledge library is waiting.</h3>
           <p className="text-[var(--text-secondary)] text-sm leading-relaxed max-w-md mx-auto font-semibold">
             No study materials found. Capture ideas, save study prompts, and build your personal academic knowledge base.
           </p>

@@ -4,6 +4,7 @@ import ResourceFilter from '../components/resources/ResourceFilter';
 import ResourceList from '../components/resources/ResourceList';
 import ResourceUpload from '../components/resources/ResourceUpload';
 import AddToCollectionModal from '../components/collections/AddToCollectionModal';
+import SemanticSearch from '../components/resources/SemanticSearch';
 import { BookOpen, FolderKanban, Upload } from 'lucide-react';
 import Button from '../components/ui/Button';
 
@@ -116,7 +117,7 @@ const Resources = () => {
         {/* Right-hand action area */}
         <div className="flex flex-wrap items-center gap-4 shrink-0">
           {/* Material count badge */}
-          <div className="px-4 py-2 rounded-xl bg-[var(--color-surface)] border border-slate-200/50 text-xs text-[var(--text-primary)] font-semibold flex items-center space-x-2 shadow-sm">
+          <div className="px-4 py-2 rounded-xl bg-[var(--color-surface)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] font-semibold flex items-center space-x-2 shadow-sm">
             <BookOpen className="w-4 h-4 text-[var(--color-accent)]" />
             <span>{loading ? 'Loading…' : `${resources.length} Materials Available`}</span>
           </div>
@@ -131,6 +132,9 @@ const Resources = () => {
           </Button>
         </div>
       </div>
+
+      {/* ── Search by meaning inside document text ── */}
+      <SemanticSearch />
 
       {/* ── Filter bar ── */}
       <ResourceFilter

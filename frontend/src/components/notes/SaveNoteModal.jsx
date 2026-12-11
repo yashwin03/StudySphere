@@ -82,8 +82,9 @@ const SaveNoteModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-xl rounded-3xl bg-[var(--color-card)] border border-[var(--border-color)] shadow-[var(--shadow-3d)] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+      <div className="absolute inset-0 bg-[var(--color-overlay)] backdrop-blur-sm" aria-hidden="true" />
+      <div className="glass-modal relative w-full max-w-xl rounded-3xl overflow-hidden">
         {/* Modal Header */}
         <div className="p-6 border-b border-[var(--border-color)] bg-[var(--color-surface)]/60 flex items-center justify-between">
           <div className="flex items-center space-x-3">
@@ -91,7 +92,7 @@ const SaveNoteModal = ({
               <BookmarkPlus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-white">Create Study Note</h3>
+              <h3 className="text-base font-extrabold text-[var(--text-primary)]">Create Study Note</h3>
               <p className="text-[10px] font-bold text-[var(--text-muted)] mt-0.5">
                 {effectiveResourceId
                   ? `Linked to Resource #${effectiveResourceId}`
@@ -102,7 +103,7 @@ const SaveNoteModal = ({
           <button
             onClick={onClose}
             disabled={loading}
-            className="p-2 rounded-lg text-[var(--text-muted)] hover:text-white hover:bg-[var(--color-surface-hover)] transition"
+            className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--color-surface-hover)] transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -134,7 +135,7 @@ const SaveNoteModal = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Database Normalization 3NF"
-              className="w-full rounded-xl bg-slate-950 border border-[var(--border-color)] text-white placeholder-[var(--text-muted)] text-sm font-semibold px-4 py-3 outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] transition"
+              className="w-full rounded-xl bg-white/45 border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] text-sm font-semibold px-4 py-3 outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] transition"
             />
           </div>
 
@@ -149,7 +150,7 @@ const SaveNoteModal = ({
               rows={7}
               required
               placeholder="Write your study notes here..."
-              className="w-full rounded-xl bg-slate-955 border border-[var(--border-color)] text-slate-200 placeholder-[var(--text-muted)] text-sm p-4 outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] transition resize-none font-medium"
+              className="w-full rounded-xl bg-white/45 border border-[var(--border-color)] text-[var(--text-secondary)] placeholder-[var(--text-muted)] text-sm p-4 outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] transition resize-none font-medium"
             />
             <p className="text-[10px] font-bold text-[var(--text-muted)] text-right">{content.length} chars</p>
           </div>
@@ -166,7 +167,7 @@ const SaveNoteModal = ({
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="e.g. DBMS, Exam Prep, Semester 5"
-              className="w-full rounded-xl bg-slate-950 border border-[var(--border-color)] text-white placeholder-[var(--text-muted)] text-sm font-semibold px-4 py-2.5 outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] transition"
+              className="w-full rounded-xl bg-white/45 border border-[var(--border-color)] text-[var(--text-primary)] placeholder-[var(--text-muted)] text-sm font-semibold px-4 py-2.5 outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] transition"
             />
           </div>
 
@@ -178,7 +179,7 @@ const SaveNoteModal = ({
               className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
                 pinned
                   ? 'bg-[var(--color-warning)]/10 border-[var(--color-warning)]/30 text-[var(--color-warning)]'
-                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+                  : 'bg-white/60 border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
               }`}
             >
               <Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-[var(--color-warning)]' : ''}`} />
@@ -192,7 +193,7 @@ const SaveNoteModal = ({
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+              className="px-4 py-2.5 rounded-xl bg-white/60 hover:bg-white/75 text-[var(--text-secondary)] text-xs font-bold transition"
             >
               Cancel
             </button>
@@ -200,7 +201,7 @@ const SaveNoteModal = ({
             <Button
               type="submit"
               disabled={loading || !content.trim() || saved}
-              className="shadow-md bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-accent-hover)] text-white"
+              className="shadow-md bg-[var(--color-primary)] hover:bg-black text-white"
             >
               {loading ? (
                 <>

@@ -268,8 +268,9 @@ const StudyNoteEditorModal = ({
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-2xl rounded-3xl bg-[var(--color-card)] border border-[var(--border-color)] shadow-[var(--shadow-3d)] overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+      <div className="absolute inset-0 bg-[var(--color-overlay)] backdrop-blur-sm" aria-hidden="true" />
+      <div className="glass-modal relative w-full max-w-2xl rounded-3xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="p-6 border-b border-[var(--border-color)] bg-[var(--color-surface)]/60 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
@@ -278,7 +279,7 @@ const StudyNoteEditorModal = ({
             </div>
             <div>
               <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-                <span className="text-xs font-extrabold text-white uppercase tracking-wider">
+                <span className="text-xs font-extrabold text-[var(--text-primary)] uppercase tracking-wider">
                   Study Note #{note.id}
                 </span>
                 {pinned && (
@@ -308,7 +309,7 @@ const StudyNoteEditorModal = ({
             </Button>
             <button
               onClick={handleClose}
-              className="p-2 rounded-lg text-[var(--text-muted)] hover:text-white hover:bg-[var(--color-surface-hover)] transition"
+              className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--color-surface-hover)] transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -373,10 +374,10 @@ const StudyNoteEditorModal = ({
                 type="text"
                 value={title}
                 onChange={handleTitleChange}
-                className="w-full rounded-xl bg-slate-950 border border-[var(--border-color)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] text-white font-extrabold text-base px-4 py-2.5 outline-none transition"
+                className="w-full rounded-xl bg-white/45 border border-[var(--border-color)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] text-[var(--text-primary)] font-extrabold text-base px-4 py-2.5 outline-none transition"
               />
             ) : (
-              <h2 className="text-xl font-extrabold text-white tracking-tight">
+              <h2 className="text-xl font-extrabold text-[var(--text-primary)] tracking-tight">
                 {note.title}
               </h2>
             )}
@@ -395,7 +396,7 @@ const StudyNoteEditorModal = ({
                 value={tagsInput}
                 onChange={handleTagsChange}
                 placeholder="e.g. DBMS, Exam Prep, Chapter 4"
-                className="w-full rounded-xl bg-slate-950 border border-[var(--border-color)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] text-white placeholder-[var(--text-muted)] text-sm font-semibold px-4 py-2.5 outline-none transition"
+                className="w-full rounded-xl bg-white/45 border border-[var(--border-color)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] text-[var(--text-primary)] placeholder-[var(--text-muted)] text-sm font-semibold px-4 py-2.5 outline-none transition"
               />
             </div>
           )}
@@ -432,10 +433,10 @@ const StudyNoteEditorModal = ({
                 value={content}
                 onChange={handleContentChange}
                 rows={12}
-                className="w-full rounded-2xl bg-slate-955 border border-[var(--border-color)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] text-slate-200 text-sm p-4 outline-none resize-none font-medium leading-relaxed"
+                className="w-full rounded-2xl bg-white/45 border border-[var(--border-color)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] text-[var(--text-secondary)] text-sm p-4 outline-none resize-none font-medium leading-relaxed"
               />
             ) : (
-              <div className="p-5 rounded-2xl bg-slate-950/60 border border-[var(--border-color)] text-slate-200 text-sm leading-relaxed whitespace-pre-line font-medium">
+              <div className="p-5 rounded-2xl bg-white/50 border border-[var(--border-color)] text-[var(--text-secondary)] text-sm leading-relaxed whitespace-pre-line font-medium">
                 {note.content}
               </div>
             )}
@@ -458,7 +459,7 @@ const StudyNoteEditorModal = ({
                 </button>
                 <button
                   onClick={() => setConfirmDelete(false)}
-                  className="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
+                  className="px-3.5 py-2 rounded-xl bg-white/60 text-[var(--text-secondary)] text-xs font-bold hover:bg-white/75"
                 >
                   Cancel
                 </button>
@@ -480,7 +481,7 @@ const StudyNoteEditorModal = ({
               className={`inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition active:scale-95 ${
                 pinned
                   ? 'bg-[var(--color-warning)]/10 border-[var(--color-warning)]/30 text-[var(--color-warning)] hover:bg-[var(--color-warning)]/20'
-                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+                  : 'bg-white/60 border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
               }`}
             >
               <Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-[var(--color-warning)]' : ''}`} />
@@ -502,7 +503,7 @@ const StudyNoteEditorModal = ({
                   isDirtyRef.current = false;
                   if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+                className="px-4 py-2 rounded-xl bg-white/60 hover:bg-white/75 text-[var(--text-secondary)] text-xs font-bold transition"
               >
                 Cancel Edit
               </button>
@@ -513,7 +514,7 @@ const StudyNoteEditorModal = ({
                 type="button"
                 onClick={handleManualSave}
                 disabled={loading || !content.trim()}
-                className="shadow-md bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-accent-hover)] text-white"
+                className="shadow-md bg-[var(--color-primary)] hover:bg-black text-white"
               >
                 {loading ? (
                   <>
@@ -528,7 +529,7 @@ const StudyNoteEditorModal = ({
               <button
                 type="button"
                 onClick={handleClose}
-                className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                className="px-5 py-2 rounded-xl bg-white/60 hover:bg-white/75 text-[var(--text-primary)] text-xs font-bold transition"
               >
                 Close
               </button>

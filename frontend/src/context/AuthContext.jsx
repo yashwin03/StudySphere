@@ -1,20 +1,38 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/api';
 
+function authErrorMessage(error, fallback) {
+  const detail = error.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) return detail.map((item) => item.msg).filter(Boolean).join(' ') || fallback;
+  return fallback;
+}
+
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('studysphere_user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    try {
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      return null;
+    }
   });
   const [token, setToken] = useState(() => localStorage.getItem('studysphere_token') || null);
   const [loading, setLoading] = useState(true);
 
-  // Validate token and load user profile on startup
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('studysphere_token');
+    localStorage.removeItem('studysphere_user');
+  };
+
+  // Validate the stored token and load the user profile once, on startup.
   useEffect(() => {
     const initializeAuth = async () => {
-      if (token) {
+      if (localStorage.getItem('studysphere_token')) {
         try {
           const profileRes = await authService.getProfile();
           if (profileRes.success && profileRes.data) {
@@ -22,8 +40,13 @@ export const AuthProvider = ({ children }) => {
             localStorage.setItem('studysphere_user', JSON.stringify(profileRes.data));
           }
         } catch (err) {
-          console.error('Failed to restore session:', err);
-          logout();
+          // Only a 401 means the token is bad. A network error or a backend
+          // restart should not sign the student out; keep the cached user.
+          if (err.response?.status === 401) {
+            logout();
+          } else {
+            console.error('Could not reach the server to refresh the session:', err);
+          }
         }
       }
       setLoading(false);
@@ -49,7 +72,7 @@ export const AuthProvider = ({ children }) => {
             setUser(fullProfile.data);
             localStorage.setItem('studysphere_user', JSON.stringify(fullProfile.data));
           }
-        } catch (profileErr) {
+        } catch {
           // Ignore if full profile fails, basic user data is stored
         }
 
@@ -57,7 +80,7 @@ export const AuthProvider = ({ children }) => {
       }
       return { success: false, error: response.message || 'Login failed' };
     } catch (err) {
-      const message = err.response?.data?.detail || 'Invalid email or password';
+      const message = authErrorMessage(err, 'Invalid email or password');
       return { success: false, error: message };
     }
   };
@@ -71,16 +94,9 @@ export const AuthProvider = ({ children }) => {
       }
       return { success: false, error: response.message || 'Registration failed' };
     } catch (err) {
-      const message = err.response?.data?.detail || 'Registration failed. Email may already be in use.';
+      const message = authErrorMessage(err, 'Registration failed. Email may already be in use.');
       return { success: false, error: message };
     }
-  };
-
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem('studysphere_token');
-    localStorage.removeItem('studysphere_user');
   };
 
   const refreshUser = async () => {

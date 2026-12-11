@@ -1,33 +1,36 @@
 import React from 'react';
+import LiquidGlass from '../glass/LiquidGlass';
 
 /**
- * Premium Card component with subtle elevation and hover lift.
+ * Liquid-glass card: the background refracts through its rim (Chromium) or
+ * shows as frosted glass (other browsers).
  *
  * Props:
  *  - children: content inside the card
  *  - className: additional classes
- *  - elevation: 'sm' | 'md' | 'lg' (default: md)
+ *  - elevation: 'sm' | 'md' | 'lg' (default: md); higher is a little more opaque
+ *  - radius: corner radius in px (default: 18)
+ *  - onClick: makes the card interactive (hover lift)
  */
-export default function Card({ children, className = '', elevation = 'md', onClick }) {
-  const shadowMap = {
-    sm: 'shadow-[var(--shadow-soft)]',
-    md: 'shadow-[var(--shadow-elevated)]',
-    lg: 'shadow-[var(--shadow-3d)]',
-  };
-  
-  const base = `bg-[var(--color-card)] border border-[var(--border-color)] rounded-[var(--radius-lg)] p-5 transition-all duration-[var(--transition-fast)] ${shadowMap[elevation]}`;
-  
-  // If onClick is provided, add interactive classes
-  const interactiveClasses = onClick 
-    ? 'hover:-translate-y-[3px] hover:shadow-[var(--shadow-3d)] hover:border-[var(--color-accent)]/30 active:translate-y-[0px] cursor-pointer'
+const TINTS = {
+  sm: 'rgba(255, 255, 255, 0.34)',
+  md: 'rgba(255, 255, 255, 0.42)',
+  lg: 'rgba(255, 255, 255, 0.5)',
+};
+
+export default function Card({ children, className = '', elevation = 'md', radius = 18, onClick }) {
+  const interactiveClasses = onClick
+    ? 'hover:-translate-y-[3px] active:translate-y-0 cursor-pointer'
     : '';
 
   return (
-    <div 
+    <LiquidGlass
+      radius={radius}
+      tint={TINTS[elevation] || TINTS.md}
       onClick={onClick}
-      className={`${base} ${interactiveClasses} ${className}`}
+      className={`p-5 transition-transform duration-[var(--transition-fast)] ${interactiveClasses} ${className}`}
     >
       {children}
-    </div>
+    </LiquidGlass>
   );
 }

@@ -13,6 +13,17 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 from app.main import app
+
+
+def make_pdf(text: str) -> bytes:
+    """Build a small, valid one-page PDF (only real PDFs can be uploaded)."""
+    import fitz
+
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), text)
+    data = doc.tobytes()
+    doc.close()
+    return data
 from app.db.database import SessionLocal, engine
 from app.db import models
 
@@ -64,7 +75,7 @@ def run_tests():
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
     # 2. Upload a sample resource under User A
-    dummy_file_content = b"Comprehensive guide to 1NF, 2NF, 3NF and BCNF database normalization."
+    dummy_file_content = make_pdf("Comprehensive guide to 1NF, 2NF, 3NF and BCNF database normalization.")
     res_upload = client.post(
         "/api/v1/resources/",
         headers=headers_a,
@@ -75,12 +86,25 @@ def run_tests():
             "semester": 4,
             "branch": "Computer Science"
         },
-        files={"file": ("normalization_notes.txt", dummy_file_content, "text/plain")}
+        files={"file": ("normalization_notes.pdf", dummy_file_content, "application/pdf")}
     )
     assert res_upload.status_code == 201, f"Resource upload failed: {res_upload.text}"
     resource = res_upload.json()
     resource_id = resource["id"]
     print(f"  [PASS] Uploaded test resource #{resource_id}")
+
+    # Uploads with the same display name have independent contents and owners.
+    second_document = make_pdf("Second document")
+    duplicate_name = client.post(
+        "/api/v1/resources/", headers=headers_b, data={"title": "Different notes"},
+        files={"file": ("normalization_notes.pdf", second_document, "application/pdf")},
+    )
+    assert duplicate_name.status_code == 201
+    second_id = duplicate_name.json()["id"]
+    assert client.patch(f"/api/v1/resources/{resource_id}", headers=headers_b, data={"title": "Changed"}).status_code == 404
+    assert client.delete(f"/api/v1/resources/{resource_id}", headers=headers_b).status_code == 404
+    assert client.get(f"/api/v1/resources/{second_id}/download", headers=headers_b).content == second_document
+    assert client.delete(f"/api/v1/resources/{second_id}", headers=headers_b).status_code == 200
 
     # TEST 1: Unauthenticated bookmark requests -> 401
     res_unauth_add = client.post(f"/api/v1/bookmarks/?resource_id={resource_id}")
@@ -153,7 +177,7 @@ def run_tests():
     assert res_dl_a.content == dummy_file_content, "Downloaded content does not match original file"
     assert "Content-Disposition" in res_dl_a.headers
     assert "attachment;" in res_dl_a.headers["Content-Disposition"]
-    assert "normalization_notes.txt" in res_dl_a.headers["Content-Disposition"]
+    assert "normalization_notes.pdf" in res_dl_a.headers["Content-Disposition"]
     print("  [PASS] Test 12: Authenticated download returned exact file bytes and attachment header")
 
     # TEST 12b: Valid authenticated inline preview stream returns inline disposition

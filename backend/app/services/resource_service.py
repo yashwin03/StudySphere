@@ -96,6 +96,7 @@ def get_resource(
 def update_resource(
     db: Session,
     resource_id: int,
+    uploader_id: int,
     title: str | None = None,
     description: str | None = None,
     subject: str | None = None,
@@ -106,7 +107,7 @@ def update_resource(
 ):
     resource = (
         db.query(Resource)
-        .filter(Resource.id == resource_id)
+        .filter(Resource.id == resource_id, Resource.uploader_id == uploader_id)
         .first()
     )
 
@@ -143,17 +144,21 @@ def update_resource(
 def delete_resource(
     db: Session,
     resource_id: int,
+    uploader_id: int,
 ):
     resource = (
         db.query(Resource)
-        .filter(Resource.id == resource_id)
+        .filter(Resource.id == resource_id, Resource.uploader_id == uploader_id)
         .first()
     )
 
     if not resource:
         return None
 
+    # Read before deleting: a deleted, committed instance can't be loaded again.
+    file_path = resource.file_path
+
     db.delete(resource)
     db.commit()
 
-    return resource
+    return file_path

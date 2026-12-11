@@ -1,5 +1,7 @@
 from pathlib import Path
-import os
+import logging
+from uuid import uuid4
+from pypdf.errors import PdfReadError
 
 from fastapi import (
     APIRouter,
@@ -45,6 +47,11 @@ router = APIRouter(
 
 
 
+logger = logging.getLogger(__name__)
+
+PDF_MAGIC = b"%PDF-"
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(
     parents=True,
@@ -52,66 +59,87 @@ UPLOAD_DIR.mkdir(
 )
 
 
+def _resolve_upload_path(stored_path: str) -> Path | None:
+    """Absolute path of a stored upload, or None if it escapes UPLOAD_DIR."""
+    try:
+        candidate = Path(stored_path).resolve()
+    except (OSError, RuntimeError):
+        return None
+    if not candidate.is_relative_to(UPLOAD_DIR.resolve()):
+        return None
+    return candidate
+
+
+
 @router.post(
     "/",
     response_model=ResourceResponse,
     status_code=201,
 )
-async def upload_resource(
-    title: str = Form(...),
+def upload_resource(
+    title: str = Form(..., max_length=255),
     description: str | None = Form(None),
-    subject: str | None = Form(None),
-    semester: int | None = Form(None),
-    university: str | None = Form(None),
-    college: str | None = Form(None),
-    branch: str | None = Form(None),
+    subject: str | None = Form(None, max_length=255),
+    semester: int | None = Form(None, ge=1, le=12),
+    university: str | None = Form(None, max_length=255),
+    college: str | None = Form(None, max_length=255),
+    branch: str | None = Form(None, max_length=100),
     current_user=Depends(get_current_user),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
+    # A plain `def` endpoint: FastAPI runs it on a worker thread, so the slow
+    # PDF parsing, OCR and embedding below no longer freeze the event loop
+    # (and with it every other user's requests).
+    title = title.strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="Title is required.")
+
     if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="File name is missing",
-        )
+        raise HTTPException(status_code=400, detail="File name is missing")
 
     safe_filename = Path(file.filename).name
     if not safe_filename or safe_filename in (".", ".."):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid filename",
-        )
+        raise HTTPException(status_code=400, detail="Invalid filename")
 
-    file_path = UPLOAD_DIR / safe_filename
+    # Only PDFs are processed by the AI pipeline. Accepting anything else also
+    # let users upload HTML that would later be served back from our origin.
+    if not safe_filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=415, detail="Only PDF files can be uploaded.")
 
-    with open(file_path, "wb") as buffer:
-        buffer.write(await file.read())
+    head = file.file.read(len(PDF_MAGIC))
+    if head != PDF_MAGIC:
+        raise HTTPException(status_code=415, detail="This file is not a valid PDF.")
+    file.file.seek(0)
 
+    file_path = UPLOAD_DIR / f"{uuid4().hex}.pdf"
     extracted_text = ""
+    try:
+        with file_path.open("xb") as buffer:
+            size = 0
+            while chunk := file.file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="File exceeds 50 MB.")
+                buffer.write(chunk)
 
-    if file.content_type == "application/pdf":
-        extracted_text = extract_text_from_pdf(
-            str(file_path)
-        )
-
-        if pdf_needs_ocr(
-            str(file_path),
-            extracted_text,
-        ):
-            extracted_text = extract_text_with_ocr(
-                str(file_path)
-            )
+        try:
+            extracted_text = extract_text_from_pdf(str(file_path))
+            if pdf_needs_ocr(str(file_path), extracted_text):
+                extracted_text = extract_text_with_ocr(str(file_path)) or extracted_text
+        except (PdfReadError, ValueError, RuntimeError, OSError) as exc:
+            raise HTTPException(status_code=422, detail="Unable to read this PDF.") from exc
+    except Exception:
+        file_path.unlink(missing_ok=True)
+        raise
 
     resource = create_resource(
         db=db,
         title=title,
         description=description,
-        file_name=file.filename,
+        file_name=safe_filename,
         file_path=str(file_path),
-        file_type=(
-            file.content_type
-            or "application/octet-stream"
-        ),
+        file_type="application/pdf",
         subject=subject,
         semester=semester,
         university=university,
@@ -122,10 +150,20 @@ async def upload_resource(
     )
 
     if extracted_text:
-        index_document(
-            resource_id=resource.id,
-            text=extracted_text,
-        )
+        try:
+            index_document(resource_id=resource.id, text=extracted_text)
+        except Exception as exc:
+            # Don't leave a resource that exists but can never be found by
+            # search or chat: undo the upload and report the failure.
+            logger.exception("Indexing failed for resource %s", resource.id)
+            vector_store.delete_resource_vectors(resource.id)
+            db.delete(resource)
+            db.commit()
+            file_path.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=500,
+                detail="The PDF was received but could not be indexed. Please try again.",
+            ) from exc
 
     return resource
 
@@ -193,6 +231,7 @@ def update_resource_route(
     db: Session = Depends(get_db),
 ):
     resource = update_resource(
+        uploader_id=current_user.id,
         db=db,
         resource_id=resource_id,
         title=title,
@@ -221,12 +260,13 @@ def delete_resource_route(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    resource = delete_resource(
+    deleted_file_path = delete_resource(
+        uploader_id=current_user.id,
         db=db,
         resource_id=resource_id,
     )
 
-    if not resource:
+    if deleted_file_path is None:
         raise HTTPException(
             status_code=404,
             detail="Resource not found",
@@ -234,6 +274,11 @@ def delete_resource_route(
 
     # Synchronize FAISS vector store by removing deleted resource vectors
     vector_store.delete_resource_vectors(resource_id)
+
+    # Remove the uploaded file too, but only if it really lives in UPLOAD_DIR.
+    stored = _resolve_upload_path(deleted_file_path)
+    if stored is not None:
+        stored.unlink(missing_ok=True)
 
     return {
         "success": True,
@@ -262,35 +307,32 @@ def download_resource(
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found.")
 
-    # Validate file path remains inside UPLOAD_DIR
-    try:
-        abs_upload_dir = UPLOAD_DIR.resolve()
-        abs_file_path = Path(resource.file_path).resolve()
-        if not abs_file_path.is_relative_to(abs_upload_dir):
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied.",
-            )
-    except Exception:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid file path structure.",
-        )
+    file_path = _resolve_upload_path(resource.file_path)
+    if file_path is None:
+        raise HTTPException(status_code=403, detail="Access denied.")
 
-    if not os.path.exists(resource.file_path):
+    if not file_path.is_file():
         raise HTTPException(
             status_code=404,
             detail="File is no longer available on disk.",
         )
 
-    disposition = "inline" if inline else "attachment"
+    # Only real PDFs (checked by content, not by the stored type) may be shown
+    # inline. Any other legacy upload is forced to download as opaque bytes so
+    # a stored HTML/SVG file can never run as a page on this origin.
+    with file_path.open("rb") as handle:
+        is_pdf = handle.read(len(PDF_MAGIC)) == PDF_MAGIC
+
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if not is_pdf:
+        headers["Content-Security-Policy"] = "sandbox"
+
     return FileResponse(
-        path=resource.file_path,
+        path=file_path,
         filename=resource.file_name,
-        media_type=resource.file_type or "application/octet-stream",
-        headers={
-            "Content-Disposition": f'{disposition}; filename="{resource.file_name}"',
-        },
+        media_type="application/pdf" if is_pdf else "application/octet-stream",
+        content_disposition_type="inline" if (inline and is_pdf) else "attachment",
+        headers=headers,
     )
 
 
@@ -334,4 +376,4 @@ def generate_resource_study_prompt(
         character_count=len(prompt_text),
         extracted_text_length=len(resource.extracted_text or ""),
     )
-
+

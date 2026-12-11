@@ -1,3 +1,4 @@
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.models import User
@@ -8,15 +9,25 @@ from app.core.security import (
 )
 
 
+_DUMMY_HASH = hash_password("timing-equaliser-not-a-real-password")
+
+
+def normalize_email(email: str) -> str:
+    """Emails are matched case-insensitively and stored lower-cased."""
+    return email.strip().lower()
+
+
 def register_user(
     db: Session,
     name: str,
     email: str,
     password: str,
 ):
+    email = normalize_email(email)
+
     existing_user = (
         db.query(User)
-        .filter(User.email == email)
+        .filter(func.lower(User.email) == email)
         .first()
     )
 
@@ -43,11 +54,17 @@ def authenticate_user(
 ):
     user = (
         db.query(User)
-        .filter(User.email == email)
+        .filter(func.lower(User.email) == normalize_email(email))
         .first()
     )
 
     if not user:
+        # Spend the same time as a real check so response timing doesn't
+        # reveal which email addresses have accounts.
+        verify_password(password, _DUMMY_HASH)
+        return None
+
+    if len(password.encode("utf-8")) > 72:
         return None
 
     if not verify_password(

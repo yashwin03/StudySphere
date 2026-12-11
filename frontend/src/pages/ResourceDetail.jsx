@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { resourceService, bookmarkService } from '../services/api';
+import { resourceService, bookmarkService, apiErrorMessage } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import StudyPromptSection from '../components/resources/StudyPromptSection';
 import PdfViewer from '../components/resources/PdfViewer';
 import AddToCollectionModal from '../components/collections/AddToCollectionModal';
@@ -21,11 +22,15 @@ import {
   FolderPlus,
   PenLine,
   Eye,
+  Bot,
+  Trash2,
 } from 'lucide-react';
 
 const ResourceDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [deleting, setDeleting] = useState(false);
   
   const [resource, setResource] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -87,30 +92,27 @@ const ResourceDetail = () => {
         try {
           const rawBlob = await resourceService.fetchResourceBlob(id);
           if (active) {
-            console.log('rawBlob received:', rawBlob, 'size:', rawBlob?.size, 'type:', rawBlob?.type);
-            // Check if the server returned a JSON error wrapped in a Blob
+            // A JSON body here is an API error wrapped in a Blob.
             if (rawBlob?.type?.includes('application/json')) {
               const text = await rawBlob.text();
-              console.error('Server returned JSON error in blob:', text);
+              let detail = null;
               try {
-                const parsed = JSON.parse(text);
-                throw new Error(parsed.detail || 'Failed to download PDF');
-              } catch (parseErr) {
-                throw new Error(text || 'Failed to download PDF');
+                detail = JSON.parse(text)?.detail;
+              } catch {
+                detail = null;
               }
+              throw new Error(typeof detail === 'string' ? detail : 'Failed to load the PDF.');
             }
 
             const buffer = await rawBlob.arrayBuffer();
             if (!buffer || buffer.byteLength === 0) {
               throw new Error(`Received empty PDF data (0 bytes). Blob type: ${rawBlob?.type}`);
             }
-            console.log('Successfully loaded PDF ArrayBuffer:', buffer.byteLength, 'bytes');
             setPdfData(buffer);
           }
         } catch (err) {
-          console.error('Failed to load PDF preview:', err);
           if (active) {
-            const msg = err.response?.data?.detail || err.message || 'Could not load preview.';
+            const msg = err.response ? 'Could not load the preview.' : err.message || 'Could not load the preview.';
             setPdfError(msg);
             setPdfData(null);
           }
@@ -160,6 +162,19 @@ const ResourceDetail = () => {
       alert(err.message || 'Failed to download file.');
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!resource || deleting) return;
+    if (!window.confirm(`Delete "${resource.title}" for everyone? This removes the file, its search index and any bookmarks. This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      await resourceService.deleteResource(id);
+      navigate('/resources', { replace: true });
+    } catch (err) {
+      alert(apiErrorMessage(err, 'Could not delete this resource.'));
+      setDeleting(false);
     }
   };
 
@@ -224,7 +239,9 @@ const ResourceDetail = () => {
     college,
     branch,
     uploader_id,
+    uploader_name,
   } = resource;
+  const isOwner = user?.id === uploader_id;
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -240,6 +257,15 @@ const ResourceDetail = () => {
         </Button>
 
         <div className="flex items-center space-x-2 flex-wrap gap-y-2">
+          <Button
+            variant="secondary"
+            onClick={() => navigate(`/assistant?resource=${id}`)}
+            className="shadow-sm"
+          >
+            <Bot className="w-4 h-4 text-[var(--color-secondary)] mr-2" />
+            Ask AI about this
+          </Button>
+
           <Button
             variant="secondary"
             onClick={() => setCollectionModalOpen(true)}
@@ -285,6 +311,19 @@ const ResourceDetail = () => {
             )}
             {downloading ? 'Downloading…' : 'Download PDF'}
           </Button>
+
+          {isOwner && (
+            <Button
+              variant="secondary"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="shadow-sm !text-[var(--color-danger)] !border-[var(--color-danger)]/40"
+              title="Delete this resource"
+            >
+              {deleting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+              Delete
+            </Button>
+          )}
         </div>
       </div>
 
@@ -324,7 +363,7 @@ const ResourceDetail = () => {
               </div>
               <div className="flex items-center justify-between font-semibold">
                 <span className="text-[var(--text-muted)]">Contributed by:</span>
-                <span>User #{uploader_id}</span>
+                <span>{isOwner ? 'You' : uploader_name || `User #${uploader_id}`}</span>
               </div>
             </div>
           </Card>
@@ -393,10 +432,10 @@ const ResourceDetail = () => {
             </div>
 
             {/* Viewer Container */}
-            <div className="bg-[#1e293b] flex items-center justify-center relative min-h-[500px] lg:min-h-[600px] h-[calc(100vh-20rem)]">
+            <div className="bg-[rgba(40,40,90,0.08)] flex items-center justify-center relative min-h-[500px] lg:min-h-[600px] h-[calc(100vh-20rem)]">
               {isPdf ? (
                 loadingPdf ? (
-                  <div className="flex flex-col items-center space-y-3 text-slate-400">
+                  <div className="flex flex-col items-center space-y-3 text-[var(--text-muted)]">
                     <Loader2 className="w-8 h-8 animate-spin text-[var(--color-accent)]" />
                     <span className="text-xs font-bold">Preparing textbook workspace...</span>
                   </div>
@@ -407,20 +446,20 @@ const ResourceDetail = () => {
                     onDownload={handleDownload}
                   />
                 ) : (
-                  <div className="flex flex-col items-center space-y-2 text-slate-400 p-8 text-center">
+                  <div className="flex flex-col items-center space-y-2 text-[var(--text-muted)] p-8 text-center">
                     <AlertTriangle className="w-8 h-8 text-[var(--color-warning)]" />
                     <span className="text-xs font-bold">{pdfError || 'Could not load preview.'}</span>
                     <button onClick={handleDownload} className="text-xs text-[var(--color-accent)] underline font-bold mt-1">Download & Open locally</button>
                   </div>
                 )
               ) : (
-                <div className="p-8 text-center space-y-4 max-w-sm text-slate-300">
-                  <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+                <div className="p-8 text-center space-y-4 max-w-sm text-[var(--text-secondary)]">
+                  <div className="w-12 h-12 rounded-full bg-white/60 flex items-center justify-center mx-auto text-[var(--text-muted)]">
                     <BookOpen className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-white">Document Study Desk</h4>
-                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                    <h4 className="text-sm font-bold text-[var(--text-primary)]">Document Study Desk</h4>
+                    <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
                       Only PDF documents can be loaded inline in this study workspace. Download the guide to study it locally.
                     </p>
                   </div>

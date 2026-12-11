@@ -9,13 +9,10 @@ import {
   Check,
   Download,
   RefreshCw,
-  BookOpen,
   Info,
   WifiOff,
   FileText,
-  BookMarked,
   Brain,
-  GraduationCap,
   CheckCircle,
 } from 'lucide-react';
 
@@ -122,20 +119,20 @@ const StudyPromptSection = ({ resourceId, resourceTitle }) => {
   return (
     <Card elevation="lg" className="!p-0 border border-[var(--border-color)] overflow-hidden shadow-[var(--shadow-3d)] relative">
       {/* Section Header */}
-      <div className="relative px-8 py-8 bg-[var(--color-primary)] overflow-hidden">
+      <div className="relative px-8 py-8 bg-white/35 border-b border-white/50 overflow-hidden">
         {/* Soft Background Accent */}
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 bg-[var(--color-secondary)]/20 rounded-full blur-3xl pointer-events-none"></div>
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start space-x-5">
-            <div className="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-lg shrink-0">
-              <Sparkles className="w-6 h-6 text-indigo-400" />
+            <div className="w-12 h-12 rounded-xl bg-white/50 border border-[var(--border-color)] flex items-center justify-center shadow-lg shrink-0">
+              <Sparkles className="w-6 h-6 text-[var(--color-accent)]" />
             </div>
             <div>
-              <h2 className="text-xl font-extrabold text-white tracking-tight">
+              <h2 className="text-xl font-extrabold text-[var(--text-primary)] tracking-tight">
                 Study Prompt Generator
               </h2>
-              <p className="text-slate-300 text-sm mt-1.5 leading-relaxed max-w-lg font-medium">
+              <p className="text-[var(--text-secondary)] text-sm mt-1.5 leading-relaxed max-w-lg font-medium">
                 Transform this document into a structured study prompt. Copy and paste the prompt into external AI models to act as a deep personal tutor.
               </p>
             </div>
@@ -147,7 +144,7 @@ const StudyPromptSection = ({ resourceId, resourceTitle }) => {
               id="btn-generate-study-prompt"
               onClick={handleGenerate}
               disabled={generating}
-              className="bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-white shadow-lg shrink-0"
+              className="bg-[var(--color-primary)] hover:bg-black text-white shadow-lg shrink-0"
             >
               {prompt ? (
                 <>
@@ -207,7 +204,6 @@ const StudyPromptSection = ({ resourceId, resourceTitle }) => {
               {steps.map((step, idx) => {
                 const isActive = idx === generationStep;
                 const isCompleted = idx < generationStep;
-                const isPending = idx > generationStep;
 
                 return (
                   <div

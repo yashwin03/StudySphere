@@ -139,9 +139,12 @@ class Resource(Base):
         nullable=True,
     )
 
+    # Deferred: full document text can be megabytes; only load it when used
+    # (study prompts), not for every row of a library listing.
     extracted_text: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
+        deferred=True,
     )
 
     uploader_id: Mapped[int] = mapped_column(
@@ -155,6 +158,19 @@ class Resource(Base):
         default=datetime.utcnow,
         nullable=False,
     )
+
+    # The column has no database-level foreign key (existing tables can't be
+    # altered without migrations), so the join is declared explicitly.
+    uploader: Mapped["User | None"] = relationship(
+        "User",
+        primaryjoin="foreign(Resource.uploader_id) == User.id",
+        viewonly=True,
+        lazy="joined",
+    )
+
+    @property
+    def uploader_name(self) -> str | None:
+        return self.uploader.name if self.uploader else None
 
 
 # ---------------------------------------------------------------------------

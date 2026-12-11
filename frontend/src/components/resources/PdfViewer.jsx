@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.js?url';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Loader2, AlertTriangle, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import Button from '../ui/Button';
 
@@ -40,7 +40,7 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
 
     loadingTask = pdfjsLib.getDocument({
       ...docSource,
-      cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+      cMapUrl: `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/cmaps/`,
       cMapPacked: true,
     });
 
@@ -51,6 +51,7 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
           return;
         }
         pdfDocRef.current = pdfDoc;
+        setCurrentPage(1);
         setNumPages(pdfDoc.numPages);
         setLoading(false);
       })
@@ -100,14 +101,13 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
 
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const context = canvas.getContext('2d');
       const viewport = page.getViewport({ scale });
 
       canvas.height = viewport.height;
       canvas.width = viewport.width;
 
       const renderContext = {
-        canvasContext: context,
+        canvas,
         viewport,
       };
 
@@ -124,6 +124,11 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
           }
           if (isMounted) setRendering(false);
         });
+    }).catch((err) => {
+      if (isMounted) {
+        setError(err.message || 'Could not render this page.');
+        setRendering(false);
+      }
     });
 
     return () => {
@@ -136,7 +141,7 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-slate-300 space-y-3 min-h-[400px]">
+      <div className="flex flex-col items-center justify-center p-12 text-[var(--text-secondary)] space-y-3 min-h-[400px]">
         <Loader2 className="w-8 h-8 animate-spin text-[var(--color-accent)]" />
         <span className="text-xs font-bold">Rendering textbook pages...</span>
       </div>
@@ -145,10 +150,10 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 text-center text-slate-300 space-y-3 min-h-[400px]">
+      <div className="flex flex-col items-center justify-center p-8 text-center text-[var(--text-secondary)] space-y-3 min-h-[400px]">
         <AlertTriangle className="w-8 h-8 text-[var(--color-warning)]" />
-        <span className="text-sm font-bold text-white">Could not load preview</span>
-        <p className="text-xs text-slate-400 max-w-sm">{error}</p>
+        <span className="text-sm font-bold text-[var(--text-primary)]">Could not load preview</span>
+        <p className="text-xs text-[var(--text-muted)] max-w-sm">{error}</p>
         {onDownload && (
           <button
             onClick={onDownload}
@@ -162,16 +167,16 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
   }
 
   return (
-    <div className="flex flex-col h-full w-full bg-slate-900 overflow-hidden">
+    <div className="flex flex-col h-full w-full bg-white/50 overflow-hidden">
       {/* Viewer Toolbar */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-800/90 border-b border-slate-700/60 text-xs text-slate-200 shrink-0">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-white/60 border-b border-[var(--border-color)] text-xs text-[var(--text-secondary)] shrink-0">
         <div className="flex items-center space-x-2">
           <Button
             size="sm"
             variant="ghost"
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage <= 1 || rendering}
-            className="!p-1.5 text-slate-300 hover:text-white"
+            className="!p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             title="Previous Page"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -184,7 +189,7 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
             variant="ghost"
             onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
             disabled={currentPage >= numPages || rendering}
-            className="!p-1.5 text-slate-300 hover:text-white"
+            className="!p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             title="Next Page"
           >
             <ChevronRight className="w-4 h-4" />
@@ -197,12 +202,12 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
             variant="ghost"
             onClick={() => setScale((s) => Math.max(0.7, s - 0.2))}
             disabled={scale <= 0.7}
-            className="!p-1.5 text-slate-300 hover:text-white"
+            className="!p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             title="Zoom Out"
           >
             <ZoomOut className="w-4 h-4" />
           </Button>
-          <span className="font-mono text-[11px] font-semibold text-slate-400 w-12 text-center">
+          <span className="font-mono text-[11px] font-semibold text-[var(--text-muted)] w-12 text-center">
             {Math.round(scale * 100)}%
           </span>
           <Button
@@ -210,7 +215,7 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
             variant="ghost"
             onClick={() => setScale((s) => Math.min(2.5, s + 0.2))}
             disabled={scale >= 2.5}
-            className="!p-1.5 text-slate-300 hover:text-white"
+            className="!p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             title="Zoom In"
           >
             <ZoomIn className="w-4 h-4" />
@@ -219,10 +224,10 @@ const PdfViewer = ({ url, data, title, onDownload }) => {
       </div>
 
       {/* Canvas Viewport */}
-      <div className="flex-1 overflow-auto flex items-start justify-center p-4 bg-slate-950/80">
-        <div className="relative shadow-2xl rounded-sm overflow-hidden border border-slate-700/50 bg-white">
+      <div className="flex-1 overflow-auto flex items-start justify-center p-4 bg-[rgba(40,40,90,0.08)]">
+        <div className="relative shadow-2xl rounded-sm overflow-hidden border border-[var(--border-color)] bg-white">
           {rendering && (
-            <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center z-10">
+            <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] flex items-center justify-center z-10">
               <Loader2 className="w-6 h-6 animate-spin text-[var(--color-accent)]" />
             </div>
           )}

@@ -13,6 +13,7 @@ Endpoints:
 """
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -105,9 +106,16 @@ def list_collections(
         .all()
     )
 
+    counts = dict(
+        db.query(CollectionItem.collection_id, func.count(CollectionItem.id))
+        .filter(CollectionItem.collection_id.in_([c.id for c in collections]))
+        .group_by(CollectionItem.collection_id)
+        .all()
+    ) if collections else {}
+
     result = []
     for c in collections:
-        item_count = db.query(CollectionItem).filter(CollectionItem.collection_id == c.id).count()
+        item_count = counts.get(c.id, 0)
         result.append(
             CollectionResponse(
                 id=c.id,
@@ -139,18 +147,14 @@ def get_collection(
 
     collection = _get_user_collection(db, collection_id, current_user.id)
 
-    items = (
-        db.query(CollectionItem)
+    rows = (
+        db.query(Resource)
+        .join(CollectionItem, CollectionItem.resource_id == Resource.id)
         .filter(CollectionItem.collection_id == collection.id)
         .order_by(CollectionItem.added_at.desc())
         .all()
     )
-
-    resources = []
-    for item in items:
-        r = db.query(Resource).filter(Resource.id == item.resource_id).first()
-        if r:
-            resources.append(ResourceResponse.model_validate(r))
+    resources = [ResourceResponse.model_validate(r) for r in rows]
 
     return CollectionDetailResponse(
         id=collection.id,

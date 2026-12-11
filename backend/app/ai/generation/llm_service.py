@@ -16,6 +16,22 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+
+class LLMProviderError(Exception):
+    """The AI provider failed (network, quota, invalid key, blocked output...)."""
+
+
+PROVIDER_FAILURE_DETAIL = (
+    "The AI provider could not generate an answer right now. Please try again in a moment."
+)
+
+
+def _provider_http_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=PROVIDER_FAILURE_DETAIL,
+    )
+
 # ---------------------------------------------------------------------------
 # Internal prompt helpers
 # ---------------------------------------------------------------------------
@@ -176,9 +192,10 @@ def generate_answer(
     except HTTPException:
         raise
     except Exception as exc:
+        # Never return placeholder text as if it were an answer: it would be
+        # shown to the student and could be saved into notes.
         logger.error("LLM generation failed: %s", exc)
-        # Return a mock answer to allow downstream processes to continue.
-        return "Mock AI answer due to generation error."
+        raise _provider_http_error() from exc
 
 
 
@@ -218,8 +235,7 @@ def generate_answer_with_history(
         raise
     except Exception as exc:
         logger.error("LLM multi-turn generation failed: %s", exc)
-        # Return a mock answer for multi-turn generation failures.
-        return "Mock AI answer due to generation error."
+        raise _provider_http_error() from exc
 
 
 
@@ -240,6 +256,11 @@ def generate_answer_with_history_stream(
 
     Yields:
         str: Incremental text fragments.
+
+    Raises:
+        LLMProviderError: if the provider fails before or during the stream.
+            The caller must report it to the client and must not persist the
+            partial text as an answer.
     """
     context_text = assemble_context(retrieved_chunks)
     prompt = _build_prompt_with_history(
@@ -259,6 +280,5 @@ def generate_answer_with_history_stream(
         raise
     except Exception as exc:
         logger.error("LLM streaming generation failed: %s", exc)
-        # Yield a graceful fallback message instead of raising a 502
-        yield "I'm sorry, the AI provider encountered an error. Please try again later."
+        raise LLMProviderError(PROVIDER_FAILURE_DETAIL) from exc
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Loader2 } from 'lucide-react';
+import GlassBackdrop from '../components/glass/GlassBackdrop';
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -9,9 +10,10 @@ const ProtectedRoute = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-slate-200">
-        <Loader2 className="w-10 h-10 animate-spin text-indigo-500 mb-4" />
-        <p className="text-sm text-slate-400 font-medium animate-pulse">Loading StudySphere...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center text-[var(--text-primary)]">
+        <GlassBackdrop quiet />
+        <Loader2 className="w-10 h-10 animate-spin text-[var(--color-accent)] mb-4" />
+        <p className="text-sm text-[var(--text-muted)] font-medium animate-pulse">Loading StudySphere...</p>
       </div>
     );
   }
